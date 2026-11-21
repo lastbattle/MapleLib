@@ -278,6 +278,12 @@ namespace MapleLib.WzLib
 
                             reader.ReadInt16();
                             long offs = reader.ReadOffset();
+                            if (hasDeclaredBlock && reader.BaseStream.Position > declaredBlockEnd)
+                            {
+                                // Trailing legs past the boundary would silently feed
+                                // the following region into the unknown entry.
+                                throw new InvalidDataException("WZ directory unknown entry exceeds its declared block.");
+                            }
                             continue;
                         }
                     case (byte) WzDirectoryType.RetrieveStringFromOffset_2:
