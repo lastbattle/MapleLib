@@ -384,6 +384,12 @@ namespace MapleLib.WzLib
             {
                 EnsureWithinBlock(reader, eob, "extended property name", 1);
                 iname = reader.ReadString();
+                if (reader.BaseStream.Position > eob)
+                {
+                    // A name leg spanning the boundary would silently feed
+                    // the sibling's bytes into the type dispatch below.
+                    throw new InvalidDataException("WZ extended property name exceeds its declared block.");
+                }
             }
             switch (iname)
             {
@@ -459,7 +465,14 @@ namespace MapleLib.WzLib
                         {
                             case 0:
                                 EnsureWithinBlock(reader, eob, "uol linked path", 1);
-                                return new WzUOLProperty(name, reader.ReadString()) { Parent = parent };
+                                string linkedPath = reader.ReadString();
+                                if (reader.BaseStream.Position > eob)
+                                {
+                                    // A path leg spanning the boundary would silently
+                                    // feed the sibling's bytes into the link value.
+                                    throw new InvalidDataException("WZ UOL linked path exceeds its declared block.");
+                                }
+                                return new WzUOLProperty(name, linkedPath) { Parent = parent };
                             case 1:
                                 EnsureWithinBlock(reader, eob, "UOL string offset", sizeof(int));
                                 return new WzUOLProperty(name, reader.ReadStringAtOffset(WzBinaryReader.AddOffset(offset, reader.ReadInt32()))) { Parent = parent };
