@@ -555,6 +555,12 @@ namespace MapleLib.WzLib
                                 // The leading marker byte is part of the declared block; the text
                                 // body gets the remainder, so a size-exact image cannot swallow
                                 // the first byte of the sibling image that follows it.
+                                if (size == 0)
+                                {
+                                    // An empty declared block cannot hold even the marker the
+                                    // dispatch consumed; mirror the 0x73 prologue's named rejection.
+                                    throw new InvalidDataException("WZ text-image prologue exceeds its empty declared block.");
+                                }
                                 properties.AddRange(WzTextImageParser.ReadFrom(reader, size - 1));
                                 parsed = true;
                                 return true;
