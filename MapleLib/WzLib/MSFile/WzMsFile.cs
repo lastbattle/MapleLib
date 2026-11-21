@@ -573,9 +573,13 @@ namespace MapleLib.WzLib.MSFile
             this.BaseStream.Position = this.Header.EntryStartPosition;
             using var chacha20Reader = new ChaCha20Reader(this.BaseStream, chacha20Key, emptyNonce, true);
 
+            long tableBytesConsumed = 0;
             for (int i = 0; i < entryCount; i++)
             {
-                string entryName = chacha20Reader.ReadString(MaxEntryNameLength);
+                long remainingTableBytes = BaseStream.Length - this.Header.EntryStartPosition - tableBytesConsumed;
+                long minimumBytesAfterName = (long)(entryCount - i - 1) * Version4MinimumEntryBytes;
+                long maximumNameBytes = remainingTableBytes - Version4MinimumEntryBytes - minimumBytesAfterName;
+                string entryName = chacha20Reader.ReadString(MaxEntryNameLength, maximumNameBytes);
                 int checkSum = chacha20Reader.ReadInt32();
                 int flags = chacha20Reader.ReadInt32();
                 int startPos = chacha20Reader.ReadInt32();
@@ -586,6 +590,7 @@ namespace MapleLib.WzLib.MSFile
                 byte[] entryKey = chacha20Reader.ReadBytes(WzMsConstants.SnowKeyLength);
                 int unk3 = chacha20Reader.ReadInt32();
                 int unk4 = chacha20Reader.ReadInt32();
+                tableBytesConsumed = checked(tableBytesConsumed + Version4MinimumEntryBytes + ((long)entryName.Length * sizeof(char)));
 
                 if (startPos < 0)
                     throw new InvalidDataException($"MS entry '{entryName}' has a negative start position.");
@@ -728,10 +733,10 @@ namespace MapleLib.WzLib.MSFile
                 return BinaryPrimitives.ReadInt32LittleEndian(value);
             }
 
-            public string ReadString(int maxLength)
+            public string ReadString(int maxLength, long maxBytes)
             {
                 int length = ReadInt32();
-                if (length < 0 || length > maxLength)
+                if (length < 0 || length > maxLength || (long)length * sizeof(char) > maxBytes)
                     throw new InvalidDataException($"Invalid version {WzMsConstants.Version4} entry name length: {length}");
 
                 return string.Create(length, this, static (chars, reader) =>
@@ -775,12 +780,14 @@ namespace MapleLib.WzLib.MSFile
             {
                 byte[] decryptedData = DecryptDataToArray(entry);
                 Stream decrypted = new MemoryStream(decryptedData, writable: false); // dont close this stream!
-                WzBinaryReader reader = new(decrypted, WzTool.GetIvByMapleVersion(mapleVersion));
 
                 int lastSlashIndex = entry.Name.LastIndexOf('/'); // Mob/0100000.img
                 string entryImgName = (lastSlashIndex >= 0) ? entry.Name.Substring(lastSlashIndex + 1) : entry.Name;
 
-                var wzImage = new WzImage(entryImgName, reader);
+                // The stream constructor pins the image block to the decrypted
+                // payload. The reader-only constructor leaves the size unknown
+                // and the parse prologue rejects the image as an empty block.
+                var wzImage = new WzImage(entryImgName, decrypted, mapleVersion);
                 wzImage.ParseImage();
                 //wzImage.Changed = true;
                 wzDir.AddImage(wzImage);
