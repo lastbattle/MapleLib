@@ -306,15 +306,28 @@ namespace MapleLib.WzLib.WzProperties
 
             // Read compressed bytes
             width = reader.ReadCompressedInt();
+            if (blockEnd.HasValue && reader.BaseStream.Position > blockEnd.Value)
+            {
+                // A width leg spanning the boundary would silently feed
+                // the sibling's bytes into the geometry legs below.
+                throw new InvalidDataException("WZ PNG width exceeds its declared block.");
+            }
+
             height = reader.ReadCompressedInt();
+            if (blockEnd.HasValue && reader.BaseStream.Position > blockEnd.Value)
+            {
+                // A height leg spanning the boundary would silently feed
+                // the sibling's bytes into the format legs below.
+                throw new InvalidDataException("WZ PNG height exceeds its declared block.");
+            }
 
             int format1 = reader.ReadCompressedInt();
             int format2 = reader.ReadCompressedInt();
             if (blockEnd.HasValue && reader.BaseStream.Position > blockEnd.Value)
             {
-                // Confined extended-block leg: the geometry legs must end
-                // inside the declared block, not on the sibling that follows.
-                throw new InvalidDataException("WZ PNG geometry exceeds its declared block.");
+                // A format leg spanning the boundary would silently feed
+                // the sibling's bytes into the metadata skip below.
+                throw new InvalidDataException("WZ PNG format value exceeds its declared block.");
             }
 
             // Reconstruct the original format using bit shifting
