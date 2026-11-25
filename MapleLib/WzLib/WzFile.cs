@@ -497,9 +497,14 @@ namespace MapleLib.WzLib
 
                         switch (checkByte)
                         {
+                            // Mirror the image parser's handled headers exactly:
+                            // 0x01 lua, 0x73 property, 0x23 text-encoded. 0x1B
+                            // is the extended-string sub header, never an image
+                            // header; a hash committed on it left Success states
+                            // whose images throw on first access.
                             case WzImage.WzImageHeaderByte_Lua:
-                            case 0x73:
-                            case 0x1b:
+                            case WzImage.WzImageHeaderByte_WithoutOffset:
+                            case WzImage.WzImageHeaderByte_TextEncoded:
                                 {
                                     this.wzDir = testDirectory;
                                     keepTestDirectory = true;
@@ -508,13 +513,11 @@ namespace MapleLib.WzLib
                                         mapleStoryPatchVersion, versionHash, Name, checkByte);
                                     return true;
                                 }
-                            case 0x30:
-                            case 0x6C: // idk
-                            case 0xBC: // Map002.wz? KMST?
                             default:
                                 {
-                                    // checkByte did not match known image headers (0x73, 0x1b)
-                                    // This version hash produces wrong offsets — reject and try next version
+                                    // checkByte did not match a header the image
+                                    // parser handles. This version hash produces
+                                    // wrong offsets; reject and try the next one.
                                     break;
                                 }
                         }

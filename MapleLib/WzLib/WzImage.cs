@@ -29,6 +29,10 @@ namespace MapleLib.WzLib
         /// bLuaID_0x01
         /// </summary>
         public const int WzImageHeaderByte_Lua = 0x01;
+        /// <summary>
+        /// '#Property' text-encoded image header (newer .ms packs)
+        /// </summary>
+        public const int WzImageHeaderByte_TextEncoded = 0x23;
 
         #region Fields
         internal bool parsed = false;
@@ -550,7 +554,7 @@ namespace MapleLib.WzLib
                                         $"WZ image prologue mismatch: name '{prop}', version {val}.");
                                 break;
                             }
-                        case 0x23: // '#Property' text-encoded image (newer .ms packs)
+                        case WzImageHeaderByte_TextEncoded: // '#Property' text image (newer .ms packs)
                             {
                                 // The leading marker byte is part of the declared block; the text
                                 // body gets the remainder, so a size-exact image cannot swallow
