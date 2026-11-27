@@ -215,6 +215,18 @@ namespace MapleLib.WzLib.Serializer
                             // canvas instead of rejecting the whole dump.
                             canvas.PngProperty.Width = ReadOptionalDimension(element, "width");
                             canvas.PngProperty.Height = ReadOptionalDimension(element, "height");
+                            // The binary PNG constructor coerces a dimension-less
+                            // empty canvas to the degenerate 1x1 view before the
+                            // first decode. Mirror it here, or a crafted or hand
+                            // edited dump imports a canvas whose stored geometry
+                            // differs from the documented empty-canvas shape, and
+                            // the asymmetry survives round trips because the
+                            // exporter writes the stored dimensions verbatim.
+                            if (canvas.PngProperty.Width <= 0 || canvas.PngProperty.Height <= 0)
+                            {
+                                canvas.PngProperty.Width = 1;
+                                canvas.PngProperty.Height = 1;
+                            }
                         }
                         else
                         {
