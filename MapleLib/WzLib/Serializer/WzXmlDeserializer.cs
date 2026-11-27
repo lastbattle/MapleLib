@@ -161,11 +161,11 @@ namespace MapleLib.WzLib.Serializer
             result.Changed = true;
             if (useMemorySaving)
             {
-                string path = Path.GetTempFileName();
+                FileStream stagingStream = CreateTemporaryImageStream(out string path);
                 bool imageOwnsTemporaryFile = false;
                 try
                 {
-                    using (WzBinaryWriter wzWriter = new WzBinaryWriter(File.Create(path), iv))
+                    using (WzBinaryWriter wzWriter = new WzBinaryWriter(stagingStream, iv))
                     {
                         result.SaveImage(wzWriter);
                         result.Dispose();
@@ -189,6 +189,35 @@ namespace MapleLib.WzLib.Serializer
                 }
             }
             return result;
+        }
+
+        /// <summary>
+        /// Creates the XML import staging stream with a single CreateNew open
+        /// on an unguessable name. GetTempFileName hands back a predictable
+        /// path that is created, closed and then reopened, which lets a local
+        /// watcher swap the path to a reparse point between the two opens and
+        /// redirect the serialized image write into an arbitrary file.
+        /// </summary>
+        private static FileStream CreateTemporaryImageStream(out string path)
+        {
+            string tempDirectory = Path.GetTempPath();
+            while (true)
+            {
+                string candidate = Path.Combine(tempDirectory, Path.GetRandomFileName());
+                FileStream stream;
+                try
+                {
+                    stream = new FileStream(candidate, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+                }
+                catch (IOException) when (File.Exists(candidate))
+                {
+                    // Lost a name race; pick a fresh one.
+                    continue;
+                }
+
+                path = candidate;
+                return stream;
+            }
         }
 
         internal WzImageProperty ParsePropertyFromXMLElement(XmlElement element, int depth)
