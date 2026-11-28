@@ -601,7 +601,10 @@ namespace MapleLib.WzLib.MSFile
                 this.Entries.Add(entry);
             }
 
-            long dataStartPos = AlignToPage(this.BaseStream.Position);
+            // The reader's stream position is a cipher-buffer fill boundary
+            // that can sit up to one window past the entry table; the data
+            // section must align from the logical table end instead.
+            long dataStartPos = AlignToPage(this.Header.EntryStartPosition + tableBytesConsumed);
             if (dataStartPos > this.BaseStream.Length)
                 throw new InvalidDataException($"Version {WzMsConstants.Version4} data section starts outside the containing stream.");
             this.Header.DataStartPosition = dataStartPos;
