@@ -106,10 +106,10 @@ namespace MapleLib.WzLib
                 return new WzStringProperty(name, value[1..^1]);
 
             string bare = value.Trim('"');
-            if (int.TryParse(bare, out int i))
+            if (WzParse.TryInt(bare, out int i))
                 return new WzIntProperty(name, i);
 
-            if (long.TryParse(bare, out long l))
+            if (WzParse.TryLong(bare, out long l))
                 return new WzLongProperty(name, l);
 
             if (float.TryParse(bare, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float f))
