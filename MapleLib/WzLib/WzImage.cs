@@ -472,7 +472,7 @@ namespace MapleLib.WzLib
                 {
                     return true;
                 }
-                else if (Changed)
+                else if (Changed && reader == null)
                 {
                     Parsed = true;
                     return true;
@@ -489,7 +489,7 @@ namespace MapleLib.WzLib
                 // Another caller may have completed parsing while this call was
                 // waiting for the shared-reader lock. Re-check the state inside
                 // the lock so properties are not appended twice.
-                if (!forceReadFromData && (Parsed || Changed))
+                if (!forceReadFromData && Parsed)
                     return true;
 
                 // A reparse replaces, never appends: clear any children left
