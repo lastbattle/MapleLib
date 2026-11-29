@@ -23,6 +23,13 @@ namespace MapleLib.WzLib.Util
         public Dictionary<string, int> StringCache { get; set; }
         public WzHeader Header { get; set; }
         public bool LeaveOpen { get; internal set; }
+        /// <summary>
+        /// True when the target archive omits the version header (64-bit WZ).
+        /// Shared directory-string offsets in that layout sit one byte before
+        /// the type marker; WzDirectory.ParseDirectory adds the byte back
+        /// when reading. SaveToDisk sets this before writing the table.
+        /// </summary>
+        public bool Is64BitTarget { get; set; }
         #endregion
 
         #region Constructors
@@ -99,6 +106,13 @@ namespace MapleLib.WzLib.Util
             else
             {
                 int sOffset = (int)(this.BaseStream.Position - Header.FStart);
+                if (Is64BitTarget)
+                {
+                    // The 64-bit layout stores the offset one byte before the
+                    // type marker; the reader adds it back when resolving the
+                    // entry name (WzDirectory.ParseDirectory).
+                    sOffset--;
+                }
                 Write((byte)type);
                 Write(stringObjectValue);
                 StringCache.TryAdd(storeName, sOffset);

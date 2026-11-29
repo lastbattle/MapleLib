@@ -725,6 +725,11 @@ namespace MapleLib.WzLib
                 {
                     wzWriter.Hash = versionHash;
 
+                    // Shared directory-string offsets follow the target layout:
+                    // the reader of a version-header-less archive resolves them
+                    // one byte later (WzDirectory.ParseDirectory).
+                    wzWriter.Is64BitTarget = bSaveAs64BitWz;
+
                     uint totalLen = wzDir.GetImgOffsets(wzDir.GetOffsets(Header.FStart + (!bSaveAs64BitWz ? 2u : 0)));
                     Header.FSize = totalLen - Header.FStart;
                     for (int i = 0; i < 4; i++)
