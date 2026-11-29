@@ -168,7 +168,7 @@ namespace MapleLib.WzLib.WzProperties
         public void AddProperty(WzImageProperty prop)
 		{
             if (!(prop is WzExtended))
-                throw new Exception("Property is not IExtended");
+                throw new InvalidDataException("Property is not IExtended");
             prop.Parent = this;
             properties.Add((WzExtended)prop);
 		}
