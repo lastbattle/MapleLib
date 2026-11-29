@@ -700,22 +700,24 @@ namespace MapleLib.WzLib
             Debug.WriteLine(string.Format("bSaveAs64BitWz: {0}", bSaveAs64BitWz));
             Debug.WriteLine("----------------------------------------");
 
-            // Stage the data file beside the target, not in the process CWD:
-            // the relative "<name>.TEMP" path escaped the operator's output
-            // root and clobbered same-named files in the working directory.
-            string tempFile = Path.Combine(
-                Path.GetDirectoryName(Path.GetFullPath(path)) ?? string.Empty,
-                Path.GetFileNameWithoutExtension(path) + ".TEMP");
             string outputTemporaryFile = Path.Combine(
                 Path.GetDirectoryName(Path.GetFullPath(path)) ?? string.Empty,
                 $"{Path.GetFileNameWithoutExtension(path)}_{Guid.NewGuid():N}.tmp");
+            string dataTemporaryFile = string.Empty;
+            FileStream? dataStream = null;
             try
             {
-                File.Create(tempFile).Close();
-                using (FileStream fs = new FileStream(tempFile, FileMode.Append, FileAccess.Write))
-                {
-                    wzDir.GenerateDataFile(bIsWzIvSimilar ? null : WzIv, bIsWzUserKeyDefault, fs);
-                }
+                // Stage the directory data beside the target through a single
+                // unguessable file held open for the whole write and read
+                // cycle. A fixed "<name>.TEMP" is silently truncated on every
+                // save, and its create-then-reopen gap lets a local watcher
+                // swap the path and steer the image-data write into any file.
+                string stagingDirectory = Path.GetDirectoryName(Path.GetFullPath(path)) ?? string.Empty;
+                string stagingStem = Path.GetFileNameWithoutExtension(path);
+                dataStream = CreateDataStagingStream(stagingDirectory, stagingStem, out dataTemporaryFile);
+                wzDir.GenerateDataFile(bIsWzIvSimilar ? null : WzIv, bIsWzUserKeyDefault, dataStream);
+                dataStream.Flush();
+                dataStream.Seek(0, SeekOrigin.Begin);
 
                 WzTool.StringCache.Clear();
 
@@ -745,10 +747,7 @@ namespace MapleLib.WzLib
                     wzDir.SaveDirectory(wzWriter);
                     wzWriter.StringCache.Clear();
 
-                    using (FileStream fs = File.OpenRead(tempFile))
-                    {
-                        wzDir.SaveImages(wzWriter, fs);
-                    }
+                    wzDir.SaveImages(wzWriter, dataStream);
                     wzWriter.StringCache.Clear();
                 }
 
@@ -759,8 +758,17 @@ namespace MapleLib.WzLib
             }
             finally
             {
-                if (File.Exists(tempFile))
-                    File.Delete(tempFile);
+                dataStream?.Dispose();
+                try
+                {
+                    if (dataTemporaryFile.Length > 0 && File.Exists(dataTemporaryFile))
+                        File.Delete(dataTemporaryFile);
+                }
+                catch (IOException)
+                {
+                    // Cleanup must not mask a successful save or replace.
+                }
+
                 try
                 {
                     if (File.Exists(outputTemporaryFile))
@@ -770,6 +778,32 @@ namespace MapleLib.WzLib
                 {
                     // Cleanup must not mask a successful save or replace.
                 }
+            }
+        }
+
+        /// <summary>
+        /// Opens the directory-data staging stream: a single CreateNew handle
+        /// on an unguessable name, held for the whole write and read cycle, so
+        /// a planted or stale path can never redirect the image-data write.
+        /// </summary>
+        private static FileStream CreateDataStagingStream(string stagingDirectory, string fileNameStem, out string temporaryPath)
+        {
+            while (true)
+            {
+                string candidate = Path.Combine(stagingDirectory, $"{fileNameStem}_{Guid.NewGuid():N}.data");
+                FileStream stream;
+                try
+                {
+                    stream = new FileStream(candidate, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None);
+                }
+                catch (IOException) when (File.Exists(candidate))
+                {
+                    // Lost the name; pick a fresh one.
+                    continue;
+                }
+
+                temporaryPath = candidate;
+                return stream;
             }
         }
 
