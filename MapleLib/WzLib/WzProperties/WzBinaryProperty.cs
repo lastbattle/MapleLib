@@ -496,6 +496,11 @@ namespace MapleLib.WzLib.WzProperties
                     ErrorLogger.Log(ErrorLevel.Critical, "parse sound header failed");
                     return;
                 }
+                // Normalize the stored envelope to its decrypted form.  WriteValue
+                // emits the header verbatim, so an encrypted envelope would only
+                // re-parse when the repack target reuses the source key; the
+                // plaintext form probes clean under every version key.
+                wavHeader.AsSpan().CopyTo(header.AsSpan(soundHeader.Length + 1));
                 headerEncrypted = true;
             }
 
