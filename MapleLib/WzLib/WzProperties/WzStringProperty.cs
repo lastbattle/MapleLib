@@ -134,7 +134,7 @@ namespace MapleLib.WzLib.WzProperties
         /// <param name="value"></param>
         public void SetDateValue(DateTime value)
         {
-            Value = value.ToString(value.Minute == 0 ? "yyyyMMddHH" : "yyyyMMddHHmm", System.Globalization.CultureInfo.CurrentCulture);
+            Value = value.ToString(value.Minute == 0 ? "yyyyMMddHH" : "yyyyMMddHHmm", System.Globalization.CultureInfo.InvariantCulture);
         }
         #endregion
 
