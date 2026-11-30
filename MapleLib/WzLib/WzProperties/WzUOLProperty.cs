@@ -31,6 +31,7 @@ namespace MapleLib.WzLib.WzProperties
                 WzStringProperty textProperty => textProperty.Value,
                 _ => value.ToString(),
             };
+            linkVal = null;
         }
 
         public override WzImageProperty DeepClone()
@@ -50,7 +51,7 @@ namespace MapleLib.WzLib.WzProperties
 		/// <summary>
 		/// The parent of the object
 		/// </summary>
-		public override WzObject Parent { get { return parent; } internal set { parent = value; } }
+		public override WzObject Parent { get { return parent; } internal set { parent = value; linkVal = null; } }
 
 		/*/// <summary>
 		/// The image that this property is contained in
@@ -118,7 +119,7 @@ namespace MapleLib.WzLib.WzProperties
 		/// <summary>
 		/// The value of the property
 		/// </summary>
-		public string Value { get { return val; } set { val = value; } }
+		public string Value { get { return val; } set { val = value; linkVal = null; } }
 
         public WzObject LinkValue {
             get {
