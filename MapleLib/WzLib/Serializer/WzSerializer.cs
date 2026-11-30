@@ -244,7 +244,17 @@ namespace MapleLib.WzLib.Serializer
             {
                 WzFloatProperty property13 = (WzFloatProperty)prop;
                 string str2 = Convert.ToString(property13.Value, formattingInfo);
-                if (!str2.Contains("."))
+                // Only a bare integer takes the ".0" suffix: the default
+                // render of extreme magnitudes is exponent form ("1E-08"),
+                // and suffixing that yields "1E-08.0", which no float
+                // grammar accepts when the dump is reimported.
+                bool isBareInteger = !string.IsNullOrEmpty(str2);
+                int digitStart = isBareInteger && (str2[0] == '-' || str2[0] == '+') ? 1 : 0;
+                if (digitStart >= str2.Length)
+                    isBareInteger = false;
+                for (int i = digitStart; i < str2.Length && isBareInteger; i++)
+                    isBareInteger = char.IsDigit(str2[i]);
+                if (isBareInteger)
                     str2 = str2 + ".0";
                 tw.Write(depth);
                 tw.Write("<float name=\"");
