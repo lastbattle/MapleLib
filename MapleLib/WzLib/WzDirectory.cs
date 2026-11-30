@@ -489,7 +489,14 @@ namespace MapleLib.WzLib
                     img.tempFileStart = img.offset;
                     img.tempFileEnd = img.offset + img.size;
                 }
-                img.UnparseImage();
+                // Unparse only unchanged images: their content remains
+                // readable from the reader block. A changed image's
+                // properties are the only copy of the new content, and
+                // clearing them emptied every later save.
+                if (!img.bIsImageChanged)
+                {
+                    img.UnparseImage();
+                }
 
                 int nameLen = WzTool.GetWzObjectValueLength(img.name, 4);
                 size = checked(size + nameLen);
