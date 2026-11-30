@@ -898,8 +898,8 @@ namespace MapleLib.WzLib.WzProperties
                 compressedLength = decryptedLength - 2;
             }
 
-                MemoryStream compressedStream = new MemoryStream(compressedBytes, 2, compressedLength, writable: false);
-                DeflateStream zlib = new DeflateStream(compressedStream, CompressionMode.Decompress);
+                using MemoryStream compressedStream = new MemoryStream(compressedBytes, 2, compressedLength, writable: false);
+                using DeflateStream zlib = new DeflateStream(compressedStream, CompressionMode.Decompress);
                 int uncompressedSize = 0;
                 byte[] decBuf = null;
 
@@ -973,18 +973,15 @@ namespace MapleLib.WzLib.WzProperties
 
                 if (decBuf != null)
                 {
-                    using (zlib)
-                    {
-                        // https://learn.microsoft.com/en-us/dotnet/api/System.IO.Compression.DeflateStream.Read?view=net-8.0#system-io-compression-deflatestream-read(system-byte()-system-int32-system-int32)
-                        // https://learn.microsoft.com/en-us/dotnet/core/compatibility/core-libraries/6.0/partial-byte-reads-in-streams
-                        // Some client IMG payloads declare the decoded buffer
-                        // size smaller than the bytes emitted by the stream.
-                        // Keep the exact-size check for the standalone helper
-                        // and encrypted blocks, but consume only the declared
-                        // image buffer for the native decoder path.
-                        ReadExactlyAndValidateEnd(zlib, decBuf, validateEnd: false);
-                        return decBuf;
-                    }
+                    // https://learn.microsoft.com/en-us/dotnet/api/System.IO.Compression.DeflateStream.Read?view=net-8.0#system-io-compression-deflatestream-read(system-byte()-system-int32-system-int32)
+                    // https://learn.microsoft.com/en-us/dotnet/core/compatibility/core-libraries/6.0/partial-byte-reads-in-streams
+                    // Some client IMG payloads declare the decoded buffer
+                    // size smaller than the bytes emitted by the stream.
+                    // Keep the exact-size check for the standalone helper
+                    // and encrypted blocks, but consume only the declared
+                    // image buffer for the native decoder path.
+                    ReadExactlyAndValidateEnd(zlib, decBuf, validateEnd: false);
+                    return decBuf;
                 }
             return null;
         }
