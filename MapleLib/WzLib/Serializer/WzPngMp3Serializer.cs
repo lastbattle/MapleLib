@@ -77,7 +77,7 @@ namespace MapleLib.WzLib.Serializer
             {
                 outPath = GetBoundOutputPath(outPath, EscapeInvalidFilePathNames(currObj.Name)) + @"\";
                 if (!Directory.Exists(outPath))
-                    Directory.CreateDirectory(outPath);
+                    CreateDirSafe(ref outPath);
 
                 foreach (WzDirectory subdir in directoryProperty.WzDirectories)
                 {
@@ -131,7 +131,7 @@ namespace MapleLib.WzLib.Serializer
                 outPath = GetBoundOutputPath(outPath, EscapeInvalidFilePathNames(currObj.Name)) + @"\";
                 if (!Directory.Exists(outPath))
 
-                    Directory.CreateDirectory(outPath);
+                    CreateDirSafe(ref outPath);
 
                 bool parse = wzImage.Parsed || wzImage.Changed;
                 if (!parse)
@@ -155,7 +155,7 @@ namespace MapleLib.WzLib.Serializer
                 // "name" directory; bind a real directory like the image leg.
                 outPath = GetBoundOutputPath(outPath, EscapeInvalidFilePathNames(currObj.Name)) + @"\";
                 if (!Directory.Exists(outPath))
-                    Directory.CreateDirectory(outPath);
+                    CreateDirSafe(ref outPath);
 
                 foreach (WzImageProperty subprop in container.WzProperties)
                 {
