@@ -671,9 +671,30 @@ namespace MapleLib.WzLib
             // directory has none, so inherit the parent's (or the archive's)
             // or a save below it fails with the key-size guard.
             dir.WzIv ??= WzIv ?? wzFile?.WzIv;
+            // A subtree attached before any ancestor carried an IV keeps
+            // null members; finish the inheritance for those branches too.
+            dir.InheritWzIvBelow();
             dir.Parent = this;
             AddToIndex(dir, directoryIndex, ref nullDirectoryIndex);
         }
+
+        /// <summary>
+        /// Finishes WzIv inheritance for directories that were attached
+        /// while their ancestors still had no IV.
+        /// </summary>
+        private void InheritWzIvBelow()
+        {
+            foreach (WzDirectory sub in subDirs)
+            {
+                if (sub.WzIv == null)
+                {
+                    sub.WzIv = WzIv;
+                }
+
+                sub.InheritWzIvBelow();
+            }
+        }
+
         /// <summary>
         /// Clears the list of images
         /// </summary>
