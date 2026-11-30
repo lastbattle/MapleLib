@@ -195,16 +195,23 @@ namespace MapleLib.WzLib.Serializer
         private byte[] GetCompressedBitmap(Bitmap b)
         {
             BitmapData bd = b.LockBits(new Rectangle(0, 0, b.Width, b.Height), ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
-            int inLen = Math.Abs(bd.Stride) * bd.Height;
-            byte[] rgbValues = new byte[inLen];
-            Marshal.Copy(bd.Scan0, rgbValues, 0, inLen);
+            try
+            {
+                int inLen = Math.Abs(bd.Stride) * bd.Height;
+                byte[] rgbValues = new byte[inLen];
+                Marshal.Copy(bd.Scan0, rgbValues, 0, inLen);
 
-            return LZ4Codec.WrapHC(rgbValues);
+                return LZ4Codec.WrapHC(rgbValues);
+            }
+            finally
+            {
+                b.UnlockBits(bd);
+            }
         }
 
         private void WriteBitmap(WzCanvasProperty node, BinaryWriter bw)
         {
-            Bitmap b = node.PngProperty.GetBitmap();
+            using Bitmap? b = node.PngProperty.GetBitmap();
             // Empty or undecodable canvas payloads have no bitmap view; keep
             // the bitmap slot (with an empty LZ4 envelope) instead of faulting
             // the whole NX export.
