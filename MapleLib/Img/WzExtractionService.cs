@@ -1868,7 +1868,8 @@ namespace MapleLib.Img
                     return false;
                 }
 
-                if (ContainsReparsePointBelowRoot(rootFullPath, relativePath))
+                if (MapleLib.WzLib.Serializer.ProgressingWzSerializer
+                    .ContainsReparsePointBelowRoot(rootFullPath, relativePath))
                 {
                     return false;
                 }
@@ -1888,54 +1889,6 @@ namespace MapleLib.Img
             {
                 return false;
             }
-        }
-
-        private static bool ContainsReparsePointBelowRoot(string rootPath, string relativePath)
-        {
-            string currentPath = rootPath;
-            string[] segments = relativePath.Split(
-                new[] { Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar },
-                StringSplitOptions.RemoveEmptyEntries);
-
-            foreach (string segment in segments)
-            {
-                if (segment == ".")
-                    continue;
-
-                // Reject parent segments even when lexical normalization would
-                // keep the result below root; otherwise a symlink in an
-                // intermediate segment could be traversed before "..".
-                if (segment == "..")
-                    return true;
-
-                currentPath = Path.Combine(currentPath, segment);
-                if (!Directory.Exists(currentPath) && !File.Exists(currentPath))
-                    break;
-
-                try
-                {
-                    if ((File.GetAttributes(currentPath) & FileAttributes.ReparsePoint) != 0)
-                        return true;
-                }
-                catch (FileNotFoundException)
-                {
-                    break;
-                }
-                catch (DirectoryNotFoundException)
-                {
-                    break;
-                }
-                catch (IOException)
-                {
-                    return true;
-                }
-                catch (UnauthorizedAccessException)
-                {
-                    return true;
-                }
-            }
-
-            return false;
         }
 
         /// <summary>

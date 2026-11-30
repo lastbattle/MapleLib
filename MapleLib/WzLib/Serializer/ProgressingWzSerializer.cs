@@ -106,9 +106,130 @@ namespace MapleLib.WzLib.Serializer
                 ? root
                 : root + Path.DirectorySeparatorChar;
 
-            return candidate.StartsWith(rootPrefix, StringComparison.OrdinalIgnoreCase)
-                ? candidate
-                : Path.Combine(root, Path.GetFileName(fileName));
+            if (!candidate.StartsWith(rootPrefix, StringComparison.OrdinalIgnoreCase))
+                return Path.Combine(root, Path.GetFileName(fileName));
+
+            // A reparse point planted at an archive-derived segment silently
+            // redirects the write outside the root; the extraction path
+            // already refuses such layouts. Rebuild the path without any
+            // reparse level, so the export lands beside the real segments
+            // instead of inside the link target.
+            string? collapsed = CollapseReparseComponents(candidate);
+            if (collapsed != null)
+                return collapsed;
+
+            return candidate;
+        }
+
+        private static string? CollapseReparseComponents(string candidate)
+        {
+            string? root = Path.GetPathRoot(candidate);
+            if (string.IsNullOrEmpty(root))
+            {
+                return null;
+            }
+
+            string remainder = candidate[root.Length..].Trim(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            while (remainder.Length > 0)
+            {
+                int separatorIndex = remainder.IndexOfAny(
+                    new[] { Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar });
+                string segment = separatorIndex < 0 ? remainder : remainder[..separatorIndex];
+                string segmentPath = Path.Combine(root, segment);
+
+                bool isReparse = false;
+                if (Directory.Exists(segmentPath) || File.Exists(segmentPath))
+                {
+                    try
+                    {
+                        isReparse = (File.GetAttributes(segmentPath) & FileAttributes.ReparsePoint) != 0;
+                    }
+                    catch (FileNotFoundException)
+                    {
+                    }
+                    catch (DirectoryNotFoundException)
+                    {
+                    }
+                    catch (IOException)
+                    {
+                        isReparse = true;
+                    }
+                    catch (UnauthorizedAccessException)
+                    {
+                        isReparse = true;
+                    }
+                }
+
+                if (!isReparse)
+                {
+                    if (separatorIndex < 0)
+                    {
+                        return null;
+                    }
+
+                    root = segmentPath;
+                    remainder = remainder[(separatorIndex + 1)..];
+                    continue;
+                }
+
+                if (separatorIndex < 0)
+                {
+                    return null;
+                }
+
+                string suffix = remainder[(separatorIndex + 1)..];
+                return suffix.Length > 0 ? Path.Combine(root, suffix) : null;
+            }
+
+            return null;
+        }
+
+        internal static bool ContainsReparsePointBelowRoot(string rootPath, string relativePath)
+        {
+            string currentPath = rootPath;
+            string[] segments = relativePath.Split(
+                new[] { Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar },
+                StringSplitOptions.RemoveEmptyEntries);
+
+            foreach (string segment in segments)
+            {
+                if (segment == ".")
+                    continue;
+
+                // Reject parent segments even when lexical normalization would
+                // keep the result below root; otherwise a symlink in an
+                // intermediate segment could be traversed before "..".
+                if (segment == "..")
+                    return true;
+
+                currentPath = Path.Combine(currentPath, segment);
+                if (!Directory.Exists(currentPath) && !File.Exists(currentPath))
+                    break;
+
+                try
+                {
+                    if ((File.GetAttributes(currentPath) & FileAttributes.ReparsePoint) != 0)
+                        return true;
+                }
+                catch (FileNotFoundException)
+                {
+                    break;
+                }
+                catch (DirectoryNotFoundException)
+                {
+                    break;
+                }
+                catch (IOException)
+                {
+                    return true;
+                }
+                catch (UnauthorizedAccessException)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
     }
 }
