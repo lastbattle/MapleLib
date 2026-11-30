@@ -2,6 +2,7 @@ using MapleLib.WzLib.WzProperties;
 using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.Drawing.Imaging;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -104,7 +105,16 @@ namespace MapleLib.WzLib.Serializer
                     outPath,
                     EscapeInvalidFilePathNames(currObj.Name) + ".png");
 
-                bmp.Save(path);
+                // Encode in memory and publish through the shared staging
+                // helper: the final name is replaced atomically only after
+                // the encode succeeds, so an occupant of the name (or a
+                // hard link pointing at it) is replaced by name instead of
+                // being truncated in place.
+                using (MemoryStream pngStream = new MemoryStream())
+                {
+                    bmp.Save(pngStream, ImageFormat.Png);
+                    MapleLib.Helpers.AtomicFile.WriteAllBytes(path, pngStream.ToArray());
+                }
                 //curr++;
             }
             else if (currObj is WzBinaryProperty binProperty)
