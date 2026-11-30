@@ -42,7 +42,9 @@ namespace MapleLib.WzLib.Util
 
             int length = s.Length;
 
-            bool unicode = s.AsSpan().IndexOfAnyInRange((char)256, char.MaxValue) >= 0;
+            // WzBinaryWriter widens at U+0080 (its ASCII leg is 7-bit);
+            // reserve the same two bytes per char or the layout shifts.
+            bool unicode = s.AsSpan().IndexOfAnyInRange((char)(sbyte.MaxValue + 1), char.MaxValue) >= 0;
             int prefixLength = length > (unicode ? 126 : 127) ? 5 : 1;
             int encodedLength = unicode ? length * 2 : length;
 
