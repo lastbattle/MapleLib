@@ -35,10 +35,10 @@ namespace MapleLib.WzLib.Serializer
                 // Create a copy of properties to avoid modification during enumeration
                 var properties = img.WzProperties.ToList();
 
-                string temporaryPath = $"{path}.{Guid.NewGuid():N}.tmp";
+                string temporaryPath = string.Empty;
                 try
                 {
-                    using (TextWriter tw = new StreamWriter(File.Create(temporaryPath)))
+                    using (TextWriter tw = new StreamWriter(MapleLib.Helpers.AtomicFile.CreateStagingStream(path, out temporaryPath)))
                     {
                         tw.Write("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>");
                         tw.Write(lineBreak);

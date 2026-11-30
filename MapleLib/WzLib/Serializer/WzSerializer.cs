@@ -321,10 +321,10 @@ namespace MapleLib.WzLib.Serializer
                 if (!luaFileName.EndsWith(".lua", StringComparison.OrdinalIgnoreCase))
                     luaFileName += ".lua";
                 string luaPath = Path.Combine(luaDirectory, luaFileName);
-                string luaTemporaryPath = $"{luaPath}.{Guid.NewGuid():N}.tmp";
+                string luaTemporaryPath = string.Empty;
                 try
                 {
-                    using (TextWriter twLua = new StreamWriter(File.Create(luaTemporaryPath)))
+                    using (TextWriter twLua = new StreamWriter(MapleLib.Helpers.AtomicFile.CreateStagingStream(luaPath, out luaTemporaryPath)))
                     {
                         twLua.Write(propertyLua.ToString());
                     }

@@ -56,10 +56,10 @@ namespace MapleLib.WzLib.Serializer
                 WritePropertyToJsonBson(jsonObject, property, path);
             }
 
-            string temporaryPath = $"{path}.{Guid.NewGuid():N}.tmp";
+            string temporaryPath = string.Empty;
             try
             {
-                using (FileStream file = File.Create(temporaryPath))
+                using (FileStream file = MapleLib.Helpers.AtomicFile.CreateStagingStream(path, out temporaryPath))
                 {
                     if (!bExportAsJson)
                     {

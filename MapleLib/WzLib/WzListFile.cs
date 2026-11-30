@@ -101,10 +101,11 @@ namespace MapleLib.WzLib
 
 		public static void SaveToDisk(string path, byte[] WzIv, List<string> listEntries)
 		{
-            string temporaryPath = $"{path}.{Guid.NewGuid():N}.tmp";
+            string temporaryPath = string.Empty;
             try
             {
-                using (WzBinaryWriter wzWriter = new WzBinaryWriter(File.Create(temporaryPath), WzIv))
+                using (WzBinaryWriter wzWriter = new WzBinaryWriter(
+                           MapleLib.Helpers.AtomicFile.CreateStagingStream(path, out temporaryPath), WzIv))
                 {
                     // BaseStream flushes the writer; capture it before buffering entries.
                     Stream output = wzWriter.BaseStream;

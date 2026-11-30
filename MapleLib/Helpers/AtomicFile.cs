@@ -84,6 +84,39 @@ namespace MapleLib.Helpers
             }
         }
 
+        /// <summary>
+        /// Opens the staging stream for a later atomic replace: one
+        /// FileMode.CreateNew handle on an unguessable name beside the final
+        /// path. A lost naming race retries with a fresh name instead of
+        /// truncating the occupant, matching the save and import stagers.
+        /// </summary>
+        public static FileStream CreateStagingStream(string finalPath, out string temporaryPath)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(finalPath);
+
+            string fullPath = Path.GetFullPath(finalPath);
+            string directory = Path.GetDirectoryName(fullPath);
+            if (!string.IsNullOrEmpty(directory))
+                Directory.CreateDirectory(directory);
+
+            while (true)
+            {
+                string candidate = $"{fullPath}.{Guid.NewGuid():N}.tmp";
+                FileStream stream;
+                try
+                {
+                    stream = new FileStream(candidate, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None);
+                }
+                catch (IOException) when (File.Exists(candidate))
+                {
+                    continue;
+                }
+
+                temporaryPath = candidate;
+                return stream;
+            }
+        }
+
         private static void TryDelete(string path)
         {
             try

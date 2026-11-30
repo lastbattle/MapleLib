@@ -648,9 +648,7 @@ namespace MapleLib.Img
 
                 // Save to a unique temporary file first. The destination is not touched
                 // until serialization has completed successfully.
-                tmpPath = $"{filePath}.{Guid.NewGuid():N}.tmp";
-
-                using (FileStream fs = File.Open(tmpPath, FileMode.Create))
+                using (FileStream fs = MapleLib.Helpers.AtomicFile.CreateStagingStream(filePath, out tmpPath))
                 {
                     using (WzBinaryWriter writer = new WzBinaryWriter(fs, _wzIv))
                     {

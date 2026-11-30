@@ -700,9 +700,7 @@ namespace MapleLib.WzLib
             Debug.WriteLine(string.Format("bSaveAs64BitWz: {0}", bSaveAs64BitWz));
             Debug.WriteLine("----------------------------------------");
 
-            string outputTemporaryFile = Path.Combine(
-                Path.GetDirectoryName(Path.GetFullPath(path)) ?? string.Empty,
-                $"{Path.GetFileNameWithoutExtension(path)}_{Guid.NewGuid():N}.tmp");
+            string outputTemporaryFile = string.Empty;
             string dataTemporaryFile = string.Empty;
             FileStream? dataStream = null;
             try
@@ -721,7 +719,8 @@ namespace MapleLib.WzLib
 
                 WzTool.StringCache.Clear();
 
-                using (WzBinaryWriter wzWriter = new WzBinaryWriter(File.Create(outputTemporaryFile), WzIv))
+                using (WzBinaryWriter wzWriter = new WzBinaryWriter(
+                           MapleLib.Helpers.AtomicFile.CreateStagingStream(path, out outputTemporaryFile), WzIv))
                 {
                     wzWriter.Hash = versionHash;
 
@@ -823,10 +822,10 @@ namespace MapleLib.WzLib
                 string targetDirectory = Path.GetFullPath(path);
                 Directory.CreateDirectory(targetDirectory);
                 string targetFile = Path.Combine(targetDirectory, escapedName + ".xml");
-                string temporaryFile = $"{targetFile}.{Guid.NewGuid():N}.tmp";
+                string temporaryFile = string.Empty;
                 try
                 {
-                    using (StreamWriter writer = new StreamWriter(File.Create(temporaryFile)))
+                    using (StreamWriter writer = new StreamWriter(MapleLib.Helpers.AtomicFile.CreateStagingStream(targetFile, out temporaryFile)))
                     {
                         int level = 0;
                         writer.WriteLine(XmlUtil.Indentation(level) + XmlUtil.OpenNamedTag("WzFile", this.name, true));

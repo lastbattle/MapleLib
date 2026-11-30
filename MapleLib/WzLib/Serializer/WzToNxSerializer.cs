@@ -59,10 +59,10 @@ namespace MapleLib.WzLib.Serializer
                 Directory.CreateDirectory(outputDirectory);
 
             string outputPath = ProgressingWzSerializer.GetBoundOutputPath(outputDirectory, filename);
-            string temporaryPath = $"{outputPath}.{Guid.NewGuid():N}.tmp";
+            string temporaryPath = string.Empty;
             try
             {
-                using (FileStream fs = new FileStream(temporaryPath, FileMode.Create, FileAccess.ReadWrite, FileShare.None))
+                using (FileStream fs = MapleLib.Helpers.AtomicFile.CreateStagingStream(outputPath, out temporaryPath))
                 {
                     WritePayload(file, fs);
                 }

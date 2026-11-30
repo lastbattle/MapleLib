@@ -88,10 +88,10 @@ namespace MapleLib.WzLib.Serializer
                 outPath += ".img";
             }
 
-            string temporaryPath = $"{outPath}.{Guid.NewGuid():N}.tmp";
+            string temporaryPath = string.Empty;
             try
             {
-                using (FileStream stream = File.Create(temporaryPath))
+                using (FileStream stream = MapleLib.Helpers.AtomicFile.CreateStagingStream(outPath, out temporaryPath))
                 {
                     byte[] iv = GetOutputIv(img);
                     if (img != null && img.GetType() == typeof(WzImage) && img.Changed &&
