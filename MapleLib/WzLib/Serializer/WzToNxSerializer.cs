@@ -411,6 +411,13 @@ namespace MapleLib.WzLib.Serializer
             {
                 bw.Write(ds.AddString(((WzStringProperty)node).Value));
             }
+            else if (node is WzLuaProperty luaProperty)
+            {
+                // Lua shares the string node type; without the script id the
+                // entry comes up four bytes short and later nodes desync
+                // from the fixed twenty byte stride.
+                bw.Write(ds.AddString(luaProperty.GetString() ?? string.Empty));
+            }
             else if (node is WzVectorProperty)
             {
                 Point pNode = ((WzVectorProperty)node).Pos;
