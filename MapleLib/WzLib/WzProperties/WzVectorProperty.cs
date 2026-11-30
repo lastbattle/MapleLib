@@ -33,6 +33,10 @@ namespace MapleLib.WzLib.WzProperties
         public override WzImageProperty DeepClone()
         {
             WzVectorProperty clone = new WzVectorProperty(name, x, y);
+            // The forwarded instances alias the source pair; give the clone its
+            // own coordinates and parent them to the clone.
+            clone.X = x == null ? clone.X : new WzIntProperty(x.Name, x.Value) { Parent = clone };
+            clone.Y = y == null ? clone.Y : new WzIntProperty(y.Name, y.Value) { Parent = clone };
             return clone;
         }
 
