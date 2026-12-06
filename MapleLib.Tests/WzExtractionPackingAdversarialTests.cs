@@ -1,5 +1,7 @@
 using MapleLib.Img;
 using MapleLib.WzLib;
+using MapleLib.WzLib.Serializer;
+using MapleLib.WzLib.WzProperties;
 using MapleLib;
 using System;
 using System.IO;
@@ -202,6 +204,47 @@ public sealed class WzExtractionPackingAdversarialTests
             XunitAssert.False(result.Success);
             XunitAssert.True(File.Exists(imagePath));
             XunitAssert.False(File.Exists(outsideImage));
+        }
+        finally
+        {
+            DeleteDirectory(versionPath);
+            DeleteDirectory(outputPath);
+        }
+    }
+
+    [Fact]
+    public async Task CaseMapCannotChangeImageExtensionToExecutableArtifact()
+    {
+        string versionPath = CreateTempDirectory();
+        string outputPath = CreateTempDirectory();
+        string categoryPath = Path.Combine(versionPath, "Map");
+        Directory.CreateDirectory(categoryPath);
+
+        try
+        {
+            string imagePath = Path.Combine(categoryPath, "safe.img");
+            string executablePath = Path.Combine(categoryPath, "payload.cmd");
+            using (var image = new WzImage("safe.img") { Changed = true })
+            {
+                image.AddProperty(new WzIntProperty("value", 1));
+                File.WriteAllBytes(imagePath, new WzImgSerializer().SerializeImage(image));
+            }
+            File.WriteAllText(
+                Path.Combine(categoryPath, ".imgcase.json"),
+                "{\"format\":\"ImgCaseMapV1\",\"entries\":{\"safe.img\":\"payload.cmd\"}}");
+
+            CategoryPackingResult result = await new WzPackingService().PackCategoryAsync(
+                versionPath,
+                outputPath,
+                "Map",
+                WzMapleVersion.BMS,
+                patchVersion: 1,
+                saveAs64Bit: false,
+                cancellationToken: CancellationToken.None);
+
+            XunitAssert.True(result.Success, string.Join(Environment.NewLine, result.Errors));
+            XunitAssert.True(File.Exists(imagePath));
+            XunitAssert.False(File.Exists(executablePath));
         }
         finally
         {

@@ -67,6 +67,10 @@ tests when adding an entry point.
 - Extraction, packing and serialization reject path traversal
   (`WzExtractionPackingAdversarialTests`).
 
+- Packing case metadata only restores path casing. It cannot change an IMG
+  or Lua file into a different extension, so `.imgcase.json` cannot stage an
+  executable artifact such as `.cmd` from archive-controlled names.
+
 - Content-driven construction stays inside reviewed surfaces: HaCreator's
   `SerializationManager` validates the type name, the `ISerializable`
   contract and the constructor template before invoking anything. Process

@@ -1609,6 +1609,17 @@ namespace MapleLib.Img
                         canonicalRelativePath.Length - ".img".Length);
                 }
 
+                // Case metadata restores spelling and directory capitalization;
+                // it must not change the packable file type into an executable
+                // artifact. Compare the extension after the Lua legacy rewrite.
+                if (!string.Equals(
+                    Path.GetExtension(filePath),
+                    Path.GetExtension(canonicalRelativePath),
+                    StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
                 if (string.Equals(relativePath, canonicalRelativePath, StringComparison.Ordinal))
                 {
                     continue;
