@@ -71,6 +71,9 @@ tests when adding an entry point.
   or Lua file into a different extension, so `.imgcase.json` cannot stage an
   executable artifact such as `.cmd` from archive-controlled names.
 
+- NX exports force the output suffix to `.nx`; an archive-controlled package
+  name cannot select an executable artifact such as `.cmd` for the exporter.
+
 - Content-driven construction stays inside reviewed surfaces: HaCreator's
   `SerializationManager` validates the type name, the `ISerializable`
   contract and the constructor template before invoking anything. Process

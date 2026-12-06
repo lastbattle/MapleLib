@@ -313,6 +313,34 @@ public sealed class WzSerializerAdversarialTests
         }
     }
 
+    [Theory]
+    [InlineData("payload.cmd", "payload.cmd.nx")]
+    [InlineData("catalog.wz", "catalog.nx")]
+    [InlineData("catalog.WZ", "catalog.nx")]
+    [InlineData("already.nx", "already.nx")]
+    public void NxSerializer_ForcesNxOutputExtension(string archiveName, string expectedFileName)
+    {
+        string root = Directory.CreateTempSubdirectory().FullName;
+        string output = Path.Combine(root, "out");
+        Directory.CreateDirectory(output);
+        try
+        {
+            using var file = new WzFile(1, WzMapleVersion.BMS) { Name = archiveName };
+
+            new WzToNxSerializer().SerializeFile(file, output);
+
+            string artifactPath = Path.Combine(root, expectedFileName);
+            Assert.True(File.Exists(artifactPath));
+            Assert.EndsWith(".nx", artifactPath, StringComparison.OrdinalIgnoreCase);
+            Assert.Single(Directory.EnumerateFiles(root, "*.nx", SearchOption.TopDirectoryOnly));
+        }
+        finally
+        {
+            if (Directory.Exists(root))
+                Directory.Delete(root, recursive: true);
+        }
+    }
+
     [Fact]
     public void ClassicXml_RoundTripsLuaPropertyWithNewlines()
     {

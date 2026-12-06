@@ -51,9 +51,10 @@ namespace MapleLib.WzLib.Serializer
         public void SerializeFile(WzFile file, string path)
         {
             // The WZ name is package/renamer controlled: escape it before it
-            // reaches the output path, and ensure the target dir exists.
+            // reaches the output path, and force the NX suffix so an archive
+            // name cannot select an executable output artifact.
             string escapedName = ProgressingWzSerializer.EscapeInvalidFilePathNames(file.Name ?? string.Empty);
-            string filename = escapedName.Replace(".wz", ".nx");
+            string filename = BuildNxOutputFileName(escapedName);
             string outputDirectory = Path.GetDirectoryName(path) ?? string.Empty;
             if (outputDirectory.Length > 0)
                 Directory.CreateDirectory(outputDirectory);
@@ -64,6 +65,17 @@ namespace MapleLib.WzLib.Serializer
                 MapleLib.Helpers.AtomicFile.CreateStagingStream(outputPath, out temporaryPath);
             WritePayload(file, stagingStream);
             stagingStream.Commit();
+        }
+
+        private static string BuildNxOutputFileName(string escapedName)
+        {
+            if (escapedName.EndsWith(".nx", StringComparison.OrdinalIgnoreCase))
+                return escapedName;
+
+            if (escapedName.EndsWith(".wz", StringComparison.OrdinalIgnoreCase))
+                return escapedName[..^3] + ".nx";
+
+            return escapedName + ".nx";
         }
 
         private void WritePayload(WzFile file, FileStream fs)
