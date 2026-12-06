@@ -57,59 +57,48 @@ namespace MapleLib.WzLib.Serializer
             }
 
             string temporaryPath = string.Empty;
+            MapleLib.Helpers.StagingFileStream? stagingStream = null;
             try
             {
-                using (FileStream file = MapleLib.Helpers.AtomicFile.CreateStagingStream(path, out temporaryPath))
+                stagingStream = MapleLib.Helpers.AtomicFile.CreateStagingStream(path, out temporaryPath);
+                if (!bExportAsJson)
                 {
-                    if (!bExportAsJson)
-                    {
-                        // BSON serialization using Newtonsoft.Json
-                        // as System.Text.Json doesn't support BSON natively yet.
+                    // BSON serialization using Newtonsoft.Json
+                    // as System.Text.Json doesn't support BSON natively yet.
 
-                        using (MemoryStream ms = new MemoryStream())
+                    using (MemoryStream ms = new MemoryStream())
+                    {
+                        using (BsonDataWriter writer = new BsonDataWriter(ms))
                         {
-                    using (BsonDataWriter writer = new BsonDataWriter(ms))
-                    {
-                        // Keep the stream open for the length and buffer reads
-                        // that follow the writer's disposal.
-                        writer.CloseOutput = false;
-                        Newtonsoft.Json.JsonSerializer serializer = new Newtonsoft.Json.JsonSerializer();
-                        serializer.Serialize(writer, jsonObject);
-                    }
+                            // Keep the stream open for the length and buffer reads
+                            // that follow the writer's disposal.
+                            writer.CloseOutput = false;
+                            Newtonsoft.Json.JsonSerializer serializer = new Newtonsoft.Json.JsonSerializer();
+                            serializer.Serialize(writer, jsonObject);
+                        }
 
-                            if (ms.TryGetBuffer(out ArraySegment<byte> bsonBuffer))
-                            {
-                                await file.WriteAsync(bsonBuffer.AsMemory(0, checked((int)ms.Length)));
-                            }
-                            else
-                            {
-                                byte[] bsonData = ms.ToArray();
-                                await file.WriteAsync(bsonData, 0, bsonData.Length);
-                            }
+                        if (ms.TryGetBuffer(out ArraySegment<byte> bsonBuffer))
+                        {
+                            await stagingStream.WriteAsync(bsonBuffer.AsMemory(0, checked((int)ms.Length)));
+                        }
+                        else
+                        {
+                            byte[] bsonData = ms.ToArray();
+                            await stagingStream.WriteAsync(bsonData, 0, bsonData.Length);
                         }
                     }
-                    else // JSON serialization
-                    {
-                        await JsonSerializer.SerializeAsync(file, jsonObject, MapleJsonContext.Default.DictionaryStringObject);
-                    }
+                }
+                else // JSON serialization
+                {
+                    await JsonSerializer.SerializeAsync(stagingStream, jsonObject, MapleJsonContext.Default.DictionaryStringObject);
                 }
 
-                if (File.Exists(path))
-                    File.Replace(temporaryPath, path, destinationBackupFileName: null);
-                else
-                    File.Move(temporaryPath, path);
+                await stagingStream.FlushAsync();
+                stagingStream.Commit();
             }
             finally
             {
-                try
-                {
-                    if (File.Exists(temporaryPath))
-                        File.Delete(temporaryPath);
-                }
-                catch (IOException)
-                {
-                    // Cleanup must not mask the export result.
-                }
+                stagingStream?.Dispose();
             }
 
             if (!parsed)

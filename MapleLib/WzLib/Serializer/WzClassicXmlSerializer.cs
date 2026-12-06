@@ -36,42 +36,26 @@ namespace MapleLib.WzLib.Serializer
                 var properties = img.WzProperties.ToList();
 
                 string temporaryPath = string.Empty;
-                try
+                using MapleLib.Helpers.StagingFileStream stagingStream =
+                    MapleLib.Helpers.AtomicFile.CreateStagingStream(path, out temporaryPath);
+                using (TextWriter tw = new StreamWriter(stagingStream, leaveOpen: true))
                 {
-                    using (TextWriter tw = new StreamWriter(MapleLib.Helpers.AtomicFile.CreateStagingStream(path, out temporaryPath)))
-                    {
-                        tw.Write("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>");
-                        tw.Write(lineBreak);
-                        tw.Write("<imgdir name=\"");
-                        tw.Write(XmlUtil.SanitizeText(img.Name));
-                        tw.Write("\">");
-                        tw.Write(lineBreak);
+                    tw.Write("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>");
+                    tw.Write(lineBreak);
+                    tw.Write("<imgdir name=\"");
+                    tw.Write(XmlUtil.SanitizeText(img.Name));
+                    tw.Write("\">");
+                    tw.Write(lineBreak);
 
-                        foreach (WzImageProperty property in properties)
-                        {
-                            WritePropertyToXML(tw, indent, property, path);
-                        }
-                        tw.Write("</imgdir>");
-                        tw.Write(lineBreak);
-                    }
-
-                    if (File.Exists(path))
-                        File.Replace(temporaryPath, path, destinationBackupFileName: null);
-                    else
-                        File.Move(temporaryPath, path);
-                }
-                finally
-                {
-                    try
+                    foreach (WzImageProperty property in properties)
                     {
-                        if (File.Exists(temporaryPath))
-                            File.Delete(temporaryPath);
+                        WritePropertyToXML(tw, indent, property, path);
                     }
-                    catch (IOException)
-                    {
-                        // Cleanup must not mask the export result.
-                    }
+                    tw.Write("</imgdir>");
+                    tw.Write(lineBreak);
+                    tw.Flush();
                 }
+                stagingStream.Commit();
             }
             catch (Exception ex)
             {

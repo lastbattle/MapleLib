@@ -60,35 +60,15 @@ namespace MapleLib.WzLib.Serializer
 
             string outputPath = ProgressingWzSerializer.GetBoundOutputPath(outputDirectory, filename);
             string temporaryPath = string.Empty;
-            try
-            {
-                using (FileStream fs = MapleLib.Helpers.AtomicFile.CreateStagingStream(outputPath, out temporaryPath))
-                {
-                    WritePayload(file, fs);
-                }
-
-                if (File.Exists(outputPath))
-                    File.Replace(temporaryPath, outputPath, destinationBackupFileName: null);
-                else
-                    File.Move(temporaryPath, outputPath);
-            }
-            finally
-            {
-                try
-                {
-                    if (File.Exists(temporaryPath))
-                        File.Delete(temporaryPath);
-                }
-                catch (IOException)
-                {
-                    // Cleanup must not mask the export result.
-                }
-            }
+            using MapleLib.Helpers.StagingFileStream stagingStream =
+                MapleLib.Helpers.AtomicFile.CreateStagingStream(outputPath, out temporaryPath);
+            WritePayload(file, stagingStream);
+            stagingStream.Commit();
         }
 
         private void WritePayload(WzFile file, FileStream fs)
         {
-            using (BinaryWriter bw = new BinaryWriter(fs))
+            using (BinaryWriter bw = new BinaryWriter(fs, Encoding.UTF8, leaveOpen: true))
             {
                 DumpState state = new DumpState();
                 bw.Write(PKG4);

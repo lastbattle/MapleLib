@@ -72,6 +72,22 @@ tests when adding an entry point.
   contract and the constructor template before invoking anything. Process
   launches stay user-driven. Archive data is data, never a command.
 
+## Atomic staging
+
+- Serializers, IMG saves, WZ data staging and XML import staging use
+  `AtomicFile.CreateStagingStream`. It creates a private staging directory whose
+  inherited DACL denies `FILE_WRITE_ATTRIBUTES`, blocking hard-link claims on
+  the staged file while serialization is in progress.
+
+- Publish flushes and closes the staged file, removes the staging deny ACE so
+  the parent ACL propagates, and uses `File.Replace` to preserve the destination
+  ACL and attributes. Serializers must not publish partial bytes by path.
+
+- XML memory-saving imports parse from the same staging handle. Their lazy
+  backing file remains owned by the parsed image and is deleted only after that
+  owner releases the handle; the staging stream also removes its containing
+  directory on disposal.
+
 ## Nullable annotations
 
 The project builds with `Nullable=annotations`; files opt into warnings with

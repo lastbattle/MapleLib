@@ -195,27 +195,9 @@ namespace MapleLib.WzLib
                 mainJson.Add(USER_SETTING_JSON, userSettingJson);
                 mainJson.Add(APP_SETTING_JSON, appSettingJson);
 
-                string tempPath = $"{settingFilePath}.{Guid.NewGuid():N}.tmp";
-                try
-                {
-                    using (FileStream stream = new FileStream(tempPath, FileMode.CreateNew, FileAccess.Write, FileShare.None,
-                        bufferSize: 4096, options: FileOptions.WriteThrough))
-                    using (var writer = new StreamWriter(stream, new System.Text.UTF8Encoding(false), 4096, leaveOpen: true))
-                    {
-                        writer.Write(mainJson.ToJsonString(MapleJson.IndentedOptions));
-                        writer.Flush();
-                        stream.Flush(flushToDisk: true);
-                    }
-
-                    if (File.Exists(settingFilePath))
-                        File.Replace(tempPath, settingFilePath, destinationBackupFileName: null);
-                    else
-                        File.Move(tempPath, settingFilePath);
-                }
-                finally
-                {
-                    try { File.Delete(tempPath); } catch { }
-                }
+                MapleLib.Helpers.AtomicFile.WriteAllText(
+                    settingFilePath,
+                    mainJson.ToJsonString(MapleJson.IndentedOptions));
             }
         }
 

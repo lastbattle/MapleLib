@@ -161,63 +161,41 @@ namespace MapleLib.WzLib.Serializer
             result.Changed = true;
             if (useMemorySaving)
             {
-                FileStream stagingStream = CreateTemporaryImageStream(out string path);
-                bool imageOwnsTemporaryFile = false;
+                MapleLib.Helpers.StagingFileStream stagingStream = CreateTemporaryImageStream(out string path);
+                bool imageOwnsStream = false;
                 try
                 {
-                    using (WzBinaryWriter wzWriter = new WzBinaryWriter(stagingStream, iv))
+                    using (WzBinaryWriter wzWriter = new WzBinaryWriter(stagingStream, iv, leaveOpen: true))
                     {
                         result.SaveImage(wzWriter);
                         result.Dispose();
                     }
+                    stagingStream.Flush(flushToDisk: true);
+                    stagingStream.Position = 0;
 
                     bool successfullyParsedImage;
-                    result = imgDeserializer.WzImageFromIMGFile(path, iv, name, out successfullyParsedImage);
-
-                    if (result.ParseEverything)
-                        File.Delete(path);
-                    else
-                    {
-                        result.BackingFilePath = path;
-                        imageOwnsTemporaryFile = true;
-                    }
+                    result = imgDeserializer.WzImageFromIMGStream(stagingStream, iv, name, out successfullyParsedImage);
+                    result.BackingFilePath = path;
+                    imageOwnsStream = true;
                 }
                 finally
                 {
-                    if (!imageOwnsTemporaryFile)
-                        File.Delete(path);
+                    if (!imageOwnsStream)
+                        stagingStream.Dispose();
                 }
             }
             return result;
         }
 
         /// <summary>
-        /// Creates the XML import staging stream with a single CreateNew open
-        /// on an unguessable name. GetTempFileName hands back a predictable
-        /// path that is created, closed and then reopened, which lets a local
-        /// watcher swap the path to a reparse point between the two opens and
-        /// redirect the serialized image write into an arbitrary file.
+        /// Creates the XML import staging stream with the protected atomic-file
+        /// helper. Parsing continues from this same handle, so the temporary
+        /// inode is never closed and reopened by path.
         /// </summary>
-        private static FileStream CreateTemporaryImageStream(out string path)
+        private static MapleLib.Helpers.StagingFileStream CreateTemporaryImageStream(out string path)
         {
-            string tempDirectory = Path.GetTempPath();
-            while (true)
-            {
-                string candidate = Path.Combine(tempDirectory, Path.GetRandomFileName());
-                FileStream stream;
-                try
-                {
-                    stream = new FileStream(candidate, FileMode.CreateNew, FileAccess.Write, FileShare.None);
-                }
-                catch (IOException) when (File.Exists(candidate))
-                {
-                    // Lost a name race; pick a fresh one.
-                    continue;
-                }
-
-                path = candidate;
-                return stream;
-            }
+            string candidate = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());
+            return MapleLib.Helpers.AtomicFile.CreateStagingStream(candidate, out path);
         }
 
         internal WzImageProperty ParsePropertyFromXMLElement(XmlElement element, int depth)

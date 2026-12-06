@@ -71,6 +71,46 @@ namespace MapleLib.WzLib.Serializer
             }
         }
 
+        internal WzImage WzImageFromIMGStream(Stream stream, byte[] iv, string name, out bool successfullyParsedImage)
+        {
+            ArgumentNullException.ThrowIfNull(stream);
+            WzBinaryReader? wzReader = null;
+            WzImage? img = null;
+            try
+            {
+                wzReader = new WzBinaryReader(stream, iv);
+                img = new WzImage(name, wzReader)
+                {
+                    BlockSize = checked((int)stream.Length)
+                };
+
+                if (calculateChecksum)
+                    img.CalculateAndSetImageChecksum(stream);
+                img.Offset = 0;
+
+                if (freeResources)
+                {
+                    img.ParseEverything = true;
+                    successfullyParsedImage = img.ParseImage(true);
+                    img.Changed = true;
+                    wzReader.Close();
+                }
+                else
+                {
+                    successfullyParsedImage = true;
+                }
+                return img;
+            }
+            catch
+            {
+                if (img != null)
+                    img.Dispose();
+                else
+                    wzReader?.Dispose();
+                throw;
+            }
+        }
+
         /// <summary>
         /// Parse a WZ image from .img file/
         /// </summary>

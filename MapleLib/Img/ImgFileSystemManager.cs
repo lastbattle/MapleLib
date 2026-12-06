@@ -648,16 +648,21 @@ namespace MapleLib.Img
 
                 // Save to a unique temporary file first. The destination is not touched
                 // until serialization has completed successfully.
-                using (FileStream fs = MapleLib.Helpers.AtomicFile.CreateStagingStream(filePath, out tmpPath))
+                using StagingFileStream fs = MapleLib.Helpers.AtomicFile.CreateStagingStream(filePath, out tmpPath);
+                using (WzBinaryWriter writer = new WzBinaryWriter(fs, _wzIv, leaveOpen: true))
                 {
-                    using (WzBinaryWriter writer = new WzBinaryWriter(fs, _wzIv))
-                    {
-                        image.SaveImage(writer, true);
-                    }
+                    image.SaveImage(writer, true);
                 }
 
                 string backupPath = GetExternalBackupFilePath(filePath);
-                FileReplacement.ReplaceWithBackup(tmpPath, filePath, backupPath);
+                if (File.Exists(filePath))
+                {
+                    string backupDirectory = Path.GetDirectoryName(backupPath);
+                    if (!string.IsNullOrEmpty(backupDirectory))
+                        Directory.CreateDirectory(backupDirectory);
+                    File.Copy(filePath, backupPath);
+                }
+                fs.Commit();
                 tmpPath = null;
 
                 // Update cache key
@@ -672,19 +677,6 @@ namespace MapleLib.Img
             }
             catch (Exception ex)
             {
-                if (!string.IsNullOrEmpty(tmpPath))
-                {
-                    try
-                    {
-                        if (File.Exists(tmpPath))
-                            File.Delete(tmpPath);
-                    }
-                    catch
-                    {
-                        // Preserve the original save error.
-                    }
-                }
-
                 Debug.WriteLine($"Error saving image {filePath}: {ex.Message}");
                 return false;
             }

@@ -121,7 +121,6 @@ namespace MapleLib.Configuration
         {
             lock (_ioLock)
             {
-                string[] tempPaths = null;
                 try
                 {
                     string userSettingsSerialised = JsonSerializer.Serialize(_userSettings, MapleJsonContext.Default.UserSettings);
@@ -141,15 +140,8 @@ namespace MapleLib.Configuration
                     }
 
                     string[] contents = [userSettingsSerialised, appSettingsSerialised, customKeysSerialised];
-                    tempPaths = new string[targetPaths.Length];
                     for (int i = 0; i < targetPaths.Length; i++)
-                    {
-                        tempPaths[i] = $"{targetPaths[i]}.{Guid.NewGuid():N}.tmp";
-                        WriteConfigTempFile(tempPaths[i], contents[i]);
-                    }
-
-                    for (int i = 0; i < targetPaths.Length; i++)
-                        ReplaceConfigFile(tempPaths[i], targetPaths[i]);
+                        MapleLib.Helpers.AtomicFile.WriteAllText(targetPaths[i], contents[i]);
 
                     loaded = true;
                     return true;
@@ -158,47 +150,7 @@ namespace MapleLib.Configuration
                 {
                     return false;
                 }
-                finally
-                {
-                    if (tempPaths != null)
-                    {
-                        foreach (string tempPath in tempPaths)
-                        {
-                            try
-                            {
-                                if (tempPath != null)
-                                    File.Delete(tempPath);
-                            }
-                            catch { }
-                        }
-                    }
-                }
             }
-        }
-
-        private static void WriteConfigTempFile(string path, string content)
-        {
-            using FileStream stream = new FileStream(
-                path,
-                FileMode.CreateNew,
-                FileAccess.Write,
-                FileShare.None,
-                bufferSize: 4096,
-                options: FileOptions.WriteThrough);
-            using (StreamWriter writer = new StreamWriter(stream, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false), 4096, leaveOpen: true))
-            {
-                writer.Write(content);
-                writer.Flush();
-            }
-            stream.Flush(flushToDisk: true);
-        }
-
-        private static void ReplaceConfigFile(string tempPath, string targetPath)
-        {
-            if (File.Exists(targetPath))
-                File.Replace(tempPath, targetPath, destinationBackupFileName: null);
-            else
-                File.Move(tempPath, targetPath);
         }
 
 

@@ -322,30 +322,14 @@ namespace MapleLib.WzLib.Serializer
                     luaFileName += ".lua";
                 string luaPath = Path.Combine(luaDirectory, luaFileName);
                 string luaTemporaryPath = string.Empty;
-                try
+                using MapleLib.Helpers.StagingFileStream stagingStream =
+                    MapleLib.Helpers.AtomicFile.CreateStagingStream(luaPath, out luaTemporaryPath);
+                using (TextWriter twLua = new StreamWriter(stagingStream, leaveOpen: true))
                 {
-                    using (TextWriter twLua = new StreamWriter(MapleLib.Helpers.AtomicFile.CreateStagingStream(luaPath, out luaTemporaryPath)))
-                    {
-                        twLua.Write(propertyLua.ToString());
-                    }
-
-                    if (File.Exists(luaPath))
-                        File.Replace(luaTemporaryPath, luaPath, destinationBackupFileName: null);
-                    else
-                        File.Move(luaTemporaryPath, luaPath);
+                    twLua.Write(propertyLua.ToString());
+                    twLua.Flush();
                 }
-                finally
-                {
-                    try
-                    {
-                        if (File.Exists(luaTemporaryPath))
-                            File.Delete(luaTemporaryPath);
-                    }
-                    catch (IOException)
-                    {
-                        // Cleanup must not mask the export result.
-                    }
-                }
+                stagingStream.Commit();
             }
             else if (prop is WzPngProperty propertyPng)
             {

@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using System.Text;
 using MapleLib.Helpers;
 using MapleLib.MapleCryptoLib;
 using MapleLib.WzLib.WzStructure.Enums;
@@ -45,7 +46,7 @@ namespace MapleLib.WzLib.Util
         }
 
         public WzBinaryWriter(Stream output, byte[] WzIv, bool leaveOpen)
-            : base(output)
+            : base(output, Encoding.UTF8, leaveOpen)
         {
             WzKey = WzKeyGenerator.GenerateWzKey(WzIv);
             StringCache = [];
@@ -334,7 +335,7 @@ namespace MapleLib.WzLib.Util
     // Public writers retain their Flush callbacks.
     internal sealed class WzImgFileWriter : WzBinaryWriter
     {
-        internal WzImgFileWriter(Stream output, byte[] wzIv) : base(output, wzIv)
+        internal WzImgFileWriter(Stream output, byte[] wzIv, bool leaveOpen = false) : base(output, wzIv, leaveOpen)
         {
         }
 

@@ -89,62 +89,56 @@ namespace MapleLib.WzLib.Serializer
             }
 
             string temporaryPath = string.Empty;
+            MapleLib.Helpers.StagingFileStream? stagingStream = null;
             try
             {
-                using (FileStream stream = MapleLib.Helpers.AtomicFile.CreateStagingStream(outPath, out temporaryPath))
-                {
-                    byte[] iv = GetOutputIv(img);
-                    if (img != null && img.GetType() == typeof(WzImage) && img.Changed &&
-                        (img.reader == null || img.parsed) && img.properties != null &&
-                        CanStageProperties(img.properties, 0))
-                    {
-                        using var staging = new WzImgStagingStream(stream);
-                        using var wzWriter = new WzImgFileWriter(staging, iv);
-                        int previousSize = img.BlockSize;
-                        img.SaveImage(wzWriter);
-                        int serializedSize = img.BlockSize;
-                        // SaveImage commits size only after its writes succeed.
-                        // A failed materialization must leave the previous size.
-                        img.BlockSize = previousSize;
-                        staging.Complete();
-                        img.BlockSize = serializedSize;
-                    }
-                    else
-                    {
-                        using var wzWriter = new WzImgFileWriter(stream, iv);
-                        img.SaveImage(wzWriter);
-                    }
-                }
+                stagingStream = MapleLib.Helpers.AtomicFile.CreateStagingStream(outPath, out temporaryPath);
 
-                if (File.Exists(outPath))
+                byte[] iv = GetOutputIv(img);
+                if (img != null && img.GetType() == typeof(WzImage) && img.Changed &&
+                    (img.reader == null || img.parsed) && img.properties != null &&
+                    CanStageProperties(img.properties, 0))
                 {
-                    File.Replace(temporaryPath, outPath, destinationBackupFileName: null);
+                    using var staging = new WzImgStagingStream(stagingStream);
+                    using var wzWriter = new WzImgFileWriter(staging, iv);
+                    int previousSize = img.BlockSize;
+                    img.SaveImage(wzWriter);
+                    int serializedSize = img.BlockSize;
+                    // SaveImage commits size only after its writes succeed.
+                    // A failed materialization must leave the previous size.
+                    img.BlockSize = previousSize;
+                    staging.Complete();
+                    img.BlockSize = serializedSize;
                 }
                 else
                 {
-                    File.Move(temporaryPath, outPath);
+                    using var wzWriter = new WzImgFileWriter(stagingStream, iv, leaveOpen: true);
+                    img.SaveImage(wzWriter);
                 }
+
+                stagingStream.Commit();
             }
             catch
             {
                 // Preserve the partial image at the requested path when no
                 // previous output exists so failures stay diagnosable.
-                if (!File.Exists(outPath) && File.Exists(temporaryPath))
-                    File.Move(temporaryPath, outPath);
+                if (stagingStream != null && !File.Exists(outPath))
+                {
+                    try
+                    {
+                        stagingStream.Commit(replaceIfExists: false);
+                    }
+                    catch (IOException)
+                    {
+                        // The original serialization failure remains primary.
+                    }
+                }
 
                 throw;
             }
             finally
             {
-                try
-                {
-                    if (File.Exists(temporaryPath))
-                        File.Delete(temporaryPath);
-                }
-                catch (IOException)
-                {
-                    // Cleanup must not mask the serialization result.
-                }
+                stagingStream?.Dispose();
             }
         }
 

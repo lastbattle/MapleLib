@@ -102,51 +102,33 @@ namespace MapleLib.WzLib
 		public static void SaveToDisk(string path, byte[] WzIv, List<string> listEntries)
 		{
             string temporaryPath = string.Empty;
-            try
+            using MapleLib.Helpers.StagingFileStream stagingStream =
+                MapleLib.Helpers.AtomicFile.CreateStagingStream(path, out temporaryPath);
+            using (WzBinaryWriter wzWriter = new WzBinaryWriter(stagingStream, WzIv, leaveOpen: true))
             {
-                using (WzBinaryWriter wzWriter = new WzBinaryWriter(
-                           MapleLib.Helpers.AtomicFile.CreateStagingStream(path, out temporaryPath), WzIv))
+                // BaseStream flushes the writer; capture it before buffering entries.
+                Stream output = wzWriter.BaseStream;
+
+                for (int i = 0; i < listEntries.Count; i++)
                 {
-                    // BaseStream flushes the writer; capture it before buffering entries.
-                    Stream output = wzWriter.BaseStream;
+                    string listEntry = listEntries[i];
+                    if (i == listEntries.Count - 1 && listEntry.Length > 0)
+                        listEntry = listEntry.Substring(0, listEntry.Length - 1) + "/";
 
-                    for (int i = 0; i < listEntries.Count; i++)
+                    wzWriter.Write((int)listEntry.Length);
+                    char[] encryptedChars = wzWriter.EncryptString(listEntry + (char)0);
+                    if (BitConverter.IsLittleEndian)
                     {
-                        string listEntry = listEntries[i];
-                        if (i == listEntries.Count - 1 && listEntry.Length > 0)
-                            listEntry = listEntry.Substring(0, listEntry.Length - 1) + "/";
-
-                        wzWriter.Write((int)listEntry.Length);
-                        char[] encryptedChars = wzWriter.EncryptString(listEntry + (char)0);
-                        if (BitConverter.IsLittleEndian)
-                        {
-                            output.Write(MemoryMarshal.AsBytes(encryptedChars.AsSpan()));
-                        }
-                        else
-                        {
-                            for (int j = 0; j < encryptedChars.Length; j++)
-                                wzWriter.Write((short)encryptedChars[j]);
-                        }
+                        output.Write(MemoryMarshal.AsBytes(encryptedChars.AsSpan()));
+                    }
+                    else
+                    {
+                        for (int j = 0; j < encryptedChars.Length; j++)
+                            wzWriter.Write((short)encryptedChars[j]);
                     }
                 }
-
-                if (File.Exists(path))
-                    File.Replace(temporaryPath, path, destinationBackupFileName: null);
-                else
-                    File.Move(temporaryPath, path);
             }
-            finally
-            {
-                try
-                {
-                    if (File.Exists(temporaryPath))
-                        File.Delete(temporaryPath);
-                }
-                catch (IOException)
-                {
-                    // Cleanup must not mask the save result.
-                }
-            }
+            stagingStream.Commit();
 		}
     }
 }

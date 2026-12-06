@@ -702,7 +702,8 @@ namespace MapleLib.WzLib
 
             string outputTemporaryFile = string.Empty;
             string dataTemporaryFile = string.Empty;
-            FileStream? dataStream = null;
+            MapleLib.Helpers.StagingFileStream? dataStream = null;
+            MapleLib.Helpers.StagingFileStream? outputStream = null;
             try
             {
                 // Stage the directory data beside the target through a single
@@ -719,8 +720,8 @@ namespace MapleLib.WzLib
 
                 WzTool.StringCache.Clear();
 
-                using (WzBinaryWriter wzWriter = new WzBinaryWriter(
-                           MapleLib.Helpers.AtomicFile.CreateStagingStream(path, out outputTemporaryFile), WzIv))
+                outputStream = MapleLib.Helpers.AtomicFile.CreateStagingStream(path, out outputTemporaryFile);
+                using (WzBinaryWriter wzWriter = new WzBinaryWriter(outputStream, WzIv, leaveOpen: true))
                 {
                     wzWriter.Hash = versionHash;
 
@@ -755,33 +756,12 @@ namespace MapleLib.WzLib
                     wzWriter.StringCache.Clear();
                 }
 
-                if (File.Exists(path))
-                    File.Replace(outputTemporaryFile, path, destinationBackupFileName: null);
-                else
-                    File.Move(outputTemporaryFile, path);
+                outputStream.Commit();
             }
             finally
             {
                 dataStream?.Dispose();
-                try
-                {
-                    if (dataTemporaryFile.Length > 0 && File.Exists(dataTemporaryFile))
-                        File.Delete(dataTemporaryFile);
-                }
-                catch (IOException)
-                {
-                    // Cleanup must not mask a successful save or replace.
-                }
-
-                try
-                {
-                    if (File.Exists(outputTemporaryFile))
-                        File.Delete(outputTemporaryFile);
-                }
-                catch (IOException)
-                {
-                    // Cleanup must not mask a successful save or replace.
-                }
+                outputStream?.Dispose();
             }
         }
 
@@ -790,25 +770,10 @@ namespace MapleLib.WzLib
         /// on an unguessable name, held for the whole write and read cycle, so
         /// a planted or stale path can never redirect the image-data write.
         /// </summary>
-        private static FileStream CreateDataStagingStream(string stagingDirectory, string fileNameStem, out string temporaryPath)
+        private static MapleLib.Helpers.StagingFileStream CreateDataStagingStream(string stagingDirectory, string fileNameStem, out string temporaryPath)
         {
-            while (true)
-            {
-                string candidate = Path.Combine(stagingDirectory, $"{fileNameStem}_{Guid.NewGuid():N}.data");
-                FileStream stream;
-                try
-                {
-                    stream = new FileStream(candidate, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None);
-                }
-                catch (IOException) when (File.Exists(candidate))
-                {
-                    // Lost the name; pick a fresh one.
-                    continue;
-                }
-
-                temporaryPath = candidate;
-                return stream;
-            }
+            string finalPath = Path.Combine(stagingDirectory, $"{fileNameStem}.data");
+            return MapleLib.Helpers.AtomicFile.CreateStagingStream(finalPath, out temporaryPath);
         }
 
         public void ExportXml(string path, bool oneFile)
@@ -823,33 +788,17 @@ namespace MapleLib.WzLib
                 Directory.CreateDirectory(targetDirectory);
                 string targetFile = Path.Combine(targetDirectory, escapedName + ".xml");
                 string temporaryFile = string.Empty;
-                try
+                using MapleLib.Helpers.StagingFileStream stagingStream =
+                    MapleLib.Helpers.AtomicFile.CreateStagingStream(targetFile, out temporaryFile);
+                using (StreamWriter writer = new StreamWriter(stagingStream, leaveOpen: true))
                 {
-                    using (StreamWriter writer = new StreamWriter(MapleLib.Helpers.AtomicFile.CreateStagingStream(targetFile, out temporaryFile)))
-                    {
-                        int level = 0;
-                        writer.WriteLine(XmlUtil.Indentation(level) + XmlUtil.OpenNamedTag("WzFile", this.name, true));
-                        this.wzDir.ExportXml(writer, oneFile, level, false);
-                        writer.WriteLine(XmlUtil.Indentation(level) + XmlUtil.CloseTag("WzFile"));
-                    }
-
-                    if (File.Exists(targetFile))
-                        File.Replace(temporaryFile, targetFile, destinationBackupFileName: null);
-                    else
-                        File.Move(temporaryFile, targetFile);
+                    int level = 0;
+                    writer.WriteLine(XmlUtil.Indentation(level) + XmlUtil.OpenNamedTag("WzFile", this.name, true));
+                    this.wzDir.ExportXml(writer, oneFile, level, false);
+                    writer.WriteLine(XmlUtil.Indentation(level) + XmlUtil.CloseTag("WzFile"));
+                    writer.Flush();
                 }
-                finally
-                {
-                    try
-                    {
-                        if (File.Exists(temporaryFile))
-                            File.Delete(temporaryFile);
-                    }
-                    catch (IOException)
-                    {
-                        // Cleanup must not mask the export result.
-                    }
-                }
+                stagingStream.Commit();
             }
             else
             {
