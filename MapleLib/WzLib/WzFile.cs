@@ -346,21 +346,12 @@ namespace MapleLib.WzLib
                 // Attempt to get version from MapleStory.exe first
                 short maplestoryVerDetectedFromClient = GetMapleStoryVerFromExe(this.path, out this.mapleLocaleVersion);
 
-                // this step is actually not needed if we know the maplestory patch version (the client .exe), but since we dont..
-                // we'll need a bruteforce way around it. 
-                const short MAX_PATCH_VERSION = 2000; // wont be reached for the forseeable future.
-
-                for (int j = maplestoryVerDetectedFromClient; j < MAX_PATCH_VERSION; j++)
+                if (ProbeMapleStoryVersion(reader, wzVersionHeader, maplestoryVerDetectedFromClient, lazyParse))
                 {
-                    //Debug.WriteLine("Try decode 1 with maplestory ver: " + j);
-
-                    if (TryDecodeWithWZVersionNumber(reader, wzVersionHeader, j, lazyParse))
-                    {
-                        CommitReader();
-                        return WzFileParseStatus.Success;
-                    }
+                    CommitReader();
+                    return WzFileParseStatus.Success;
                 }
-                //parseErrorMessage = "Error with game version hash : The specified game version is incorrect and WzLib was unable to determine the version itself";
+
                 return WzFileParseStatus.Error_Game_Ver_Hash;
             }
             else
@@ -555,6 +546,39 @@ namespace MapleLib.WzLib
                 if (!keepTestDirectory)
                     testDirectory?.Dispose();
             }
+        }
+
+        /// <summary>
+        /// Probes game versions outward from the client version.  An installed
+        /// client can be newer than WZ data packaged from an earlier format, so
+        /// older versions remain valid candidates.
+        /// </summary>
+        private bool ProbeMapleStoryVersion(
+            WzBinaryReader reader,
+            int wzVersionHeader,
+            int mapleStoryVerDetectedFromClient,
+            bool lazyParse)
+        {
+            const int MAX_PATCH_VERSION = 2000; // won't be reached for the foreseeable future.
+
+            for (int versionDelta = 0; versionDelta <= MAX_PATCH_VERSION; versionDelta++)
+            {
+                int newerVersion = mapleStoryVerDetectedFromClient + versionDelta;
+                if (newerVersion <= MAX_PATCH_VERSION &&
+                    TryDecodeWithWZVersionNumber(reader, wzVersionHeader, newerVersion, lazyParse))
+                {
+                    return true;
+                }
+
+                int olderVersion = mapleStoryVerDetectedFromClient - versionDelta;
+                if (versionDelta > 0 && olderVersion >= 0 &&
+                    TryDecodeWithWZVersionNumber(reader, wzVersionHeader, olderVersion, lazyParse))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         /// <summary>

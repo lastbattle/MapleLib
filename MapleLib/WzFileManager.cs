@@ -896,7 +896,7 @@ namespace MapleLib {
             if (parseStatus != WzFileParseStatus.Success)
             {
                 wzf.Dispose();
-                throw new Exception("Error parsing " + baseName + ".wz (" + parseStatus.GetErrorDescription() + ")");
+                throw new Exception("Error parsing " + baseName + " (" + parseStatus.GetErrorDescription() + ")");
             }
 
             try
