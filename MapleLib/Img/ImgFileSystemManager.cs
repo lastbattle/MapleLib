@@ -710,16 +710,18 @@ namespace MapleLib.Img
             if (string.IsNullOrWhiteSpace(relativePath))
                 throw new ArgumentException("Relative path is required.", nameof(relativePath));
 
-            string fullPath = Path.Combine(_versionPath, category, relativePath);
+            string categoryPath = GetContainedCategoryPath(category);
+            string fullPath = Path.Combine(categoryPath, relativePath);
             if (!fullPath.EndsWith(".img", StringComparison.OrdinalIgnoreCase))
                 fullPath += ".img";
 
             fullPath = Path.GetFullPath(fullPath);
-            string root = _versionPath;
-            string rootWithSeparator = Path.EndsInDirectorySeparator(root) ? root : root + Path.DirectorySeparatorChar;
+            string categoryWithSeparator = Path.EndsInDirectorySeparator(categoryPath)
+                ? categoryPath
+                : categoryPath + Path.DirectorySeparatorChar;
 
-            if (!fullPath.StartsWith(rootWithSeparator, StringComparison.OrdinalIgnoreCase))
-                throw new InvalidOperationException($"Image path escapes the version directory: {fullPath}");
+            if (!fullPath.StartsWith(categoryWithSeparator, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException($"Image path escapes the category directory: {fullPath}");
 
             return fullPath;
         }
