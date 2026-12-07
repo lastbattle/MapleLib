@@ -85,7 +85,7 @@ namespace MapleLib.Helpers
 
                     foreach (var error in errorGroup.OrderBy(e => e.Timestamp))
                     {
-                        sb.AppendLine($"[{error.Timestamp:HH:mm:ss.fff}] : {error.Message}");
+                        sb.AppendLine($"[{error.Timestamp:HH:mm:ss.fff}] : {EscapeLogMessage(error.Message)}");
                     }
                 }
 
@@ -93,11 +93,17 @@ namespace MapleLib.Helpers
                 sb.AppendLine($"----- End of the error log. [{DateTime.UtcNow:yyyy-MM-dd HH:mm:ss.fff}] -----");
                 sb.AppendLine();
 
-                // Use FileShare.ReadWrite to allow other processes to read the file while we're writing.
-                using (var sw = new StreamWriter(File.Open(filename, FileMode.Append, FileAccess.Write, FileShare.ReadWrite)))
-                {
-                    sw.Write(sb.ToString());
-                }
+                // Publish an appended log atomically instead of opening the
+                // final name directly. A hard link planted at the log path must
+                // not turn the diagnostic write into an append into its target.
+                string fullPath = Path.GetFullPath(filename);
+                string? directory = Path.GetDirectoryName(fullPath);
+                if (!string.IsNullOrEmpty(directory) && !Directory.Exists(directory))
+                    throw new DirectoryNotFoundException($"The log directory does not exist: {directory}");
+                string existingContent = File.Exists(filename)
+                    ? File.ReadAllText(filename)
+                    : string.Empty;
+                MapleLib.Helpers.AtomicFile.WriteAllText(filename, existingContent + sb.ToString());
 
                 // Remove only the entries that were successfully persisted. Errors
                 // logged while the file was being written remain pending.
@@ -147,6 +153,40 @@ namespace MapleLib.Helpers
 
             if (writeIndex < pending.Count)
                 pending.RemoveRange(writeIndex, pending.Count - writeIndex);
+        }
+
+        /// <summary>
+        /// Archive-derived names can contain control characters. Keep each
+        /// diagnostic on one physical log line so a crafted name cannot inject
+        /// shell commands into a log file that is also a batch script.
+        /// </summary>
+        private static string EscapeLogMessage(string message)
+        {
+            StringBuilder? escaped = null;
+            for (int i = 0; i < message.Length; i++)
+            {
+                char value = message[i];
+                if (!char.IsControl(value) && value != '\u2028' && value != '\u2029')
+                {
+                    escaped?.Append(value);
+                    continue;
+                }
+
+                if (escaped == null)
+                {
+                    escaped = new StringBuilder(message.Length + 8);
+                    escaped.Append(message, 0, i);
+                }
+                escaped.Append(value switch
+                {
+                    '\r' => "\\r",
+                    '\n' => "\\n",
+                    '\t' => "\\t",
+                    _ => $"\\u{(int)value:X4}",
+                });
+            }
+
+            return escaped?.ToString() ?? message;
         }
 
         /// <summary>

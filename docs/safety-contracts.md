@@ -79,6 +79,11 @@ tests when adding an entry point.
   contract and the constructor template before invoking anything. Process
   launches stay user-driven. Archive data is data, never a command.
 
+- Diagnostic messages escape control characters and publish atomically.
+  Archive-derived names cannot inject physical lines into a log that is also
+  a script, and a hard link planted at the log name is replaced by name
+  rather than appended through to its target.
+
 ## Atomic staging
 
 - Serializers, IMG saves, WZ data staging and XML import staging use
