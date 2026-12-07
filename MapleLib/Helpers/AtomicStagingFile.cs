@@ -123,17 +123,26 @@ namespace MapleLib.Helpers
             string finalPath,
             bool replaceIfExists)
         {
-            RestoreParentAcl(temporaryPath, stagingDirectory);
-
             if (!replaceIfExists)
             {
                 File.Move(temporaryPath, finalPath, overwrite: false);
+                RestorePublishedFileAcl(finalPath);
                 TryDeleteDirectory(stagingDirectory);
                 return;
             }
 
-            EnsureDestinationPlaceholder(finalPath);
-            File.Replace(temporaryPath, finalPath, destinationBackupFileName: null, ignoreMetadataErrors: false);
+            FileInfo? destinationInfo = File.Exists(finalPath) ? new FileInfo(finalPath) : null;
+            FileSecurity? destinationSecurity = destinationInfo?.GetAccessControl(AccessControlSections.Access);
+            FileAttributes destinationAttributes = destinationInfo?.Attributes ?? default;
+
+            File.Move(temporaryPath, finalPath, overwrite: destinationInfo != null);
+            RestorePublishedFileAcl(finalPath);
+            if (destinationInfo != null)
+            {
+                FileInfo published = new(finalPath);
+                published.SetAccessControl(destinationSecurity!);
+                published.Attributes = destinationAttributes;
+            }
             TryDeleteDirectory(stagingDirectory);
         }
 
@@ -161,23 +170,23 @@ namespace MapleLib.Helpers
             directory.SetAccessControl(security);
         }
 
-        private static void RestoreParentAcl(string temporaryPath, string stagingDirectory)
+        private static void RestorePublishedFileAcl(string publishedPath)
         {
             // ACL APIs can be suppressed by restricted execution sandboxes. If
-            // the deny ACE never reached the staged file, its ACL already
+            // the deny ACE never reached the published file, its ACL already
             // matches the destination and no restoration is needed.
-            if (!HasHardLinkDeny(temporaryPath))
+            if (!HasHardLinkDeny(publishedPath))
                 return;
 
-            DirectoryInfo directory = new(stagingDirectory);
-            DirectorySecurity security = directory.GetAccessControl(AccessControlSections.Access);
+            FileInfo file = new(publishedPath);
+            FileSecurity security = file.GetAccessControl(AccessControlSections.Access);
             security.RemoveAccessRule(HardLinkDenyRule);
-            directory.SetAccessControl(security);
+            file.SetAccessControl(security);
         }
 
-        private static bool HasHardLinkDeny(string temporaryPath)
+        private static bool HasHardLinkDeny(string publishedPath)
         {
-            FileSecurity security = new FileInfo(temporaryPath)
+            FileSecurity security = new FileInfo(publishedPath)
                 .GetAccessControl(AccessControlSections.Access);
             foreach (FileSystemAccessRule rule in security.GetAccessRules(
                 includeExplicit: true,
@@ -195,26 +204,6 @@ namespace MapleLib.Helpers
                 }
             }
             return false;
-        }
-
-        private static void EnsureDestinationPlaceholder(string finalPath)
-        {
-            if (File.Exists(finalPath))
-                return;
-
-            try
-            {
-                using FileStream placeholder = new(
-                    finalPath,
-                    FileMode.CreateNew,
-                    FileAccess.Write,
-                    FileShare.None,
-                    bufferSize: 1,
-                    FileOptions.None);
-            }
-            catch (IOException) when (File.Exists(finalPath))
-            {
-            }
         }
 
         private static void TryDeleteDirectory(string stagingDirectory)

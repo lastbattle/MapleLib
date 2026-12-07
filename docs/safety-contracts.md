@@ -91,9 +91,12 @@ tests when adding an entry point.
   inherited DACL denies `FILE_WRITE_ATTRIBUTES`, blocking hard-link claims on
   the staged file while serialization is in progress.
 
-- Publish flushes and closes the staged file, removes the staging deny ACE so
-  the parent ACL propagates, and uses `File.Replace` to preserve the destination
-  ACL and attributes. Serializers must not publish partial bytes by path.
+- Publish flushes and closes the staged file, keeps its deny ACE in place while
+  `File.Move` publishes the completed inode, and normalizes the published
+  destination's ACL afterward. Replacements capture the destination ACL and
+  attributes before publication and reapply them afterward. A local watcher
+  therefore cannot claim the staged inode while library bytes are still being
+  written. Serializers must not publish partial bytes by path.
 
 - XML memory-saving imports parse from the same staging handle. Their lazy
   backing file remains owned by the parsed image and is deleted only after that
