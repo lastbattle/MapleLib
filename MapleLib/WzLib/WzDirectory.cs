@@ -222,11 +222,12 @@ namespace MapleLib.WzLib
                 throw new InvalidDataException("WZ directory contains a cyclic offset.");
 
             // A parent entry declares the byte size of a sub directory's
-            // table. When present, every entry leg must end inside it; the
-            // root directory has no such declaration and keeps the stream
-            // level rules.
-            bool hasDeclaredBlock = size > 0;
-            long declaredBlockEnd = directoryPosition + size;
+            // table, including zero for an empty directory. Every entry leg
+            // must end inside it; the root directory has no such declaration
+            // and keeps the stream level rules.
+            bool isEmptyDeclaredBlock = size == 0 && parent != null;
+            bool hasDeclaredBlock = size > 0 || isEmptyDeclaredBlock;
+            long declaredBlockEnd = directoryPosition + (isEmptyDeclaredBlock ? 1 : size);
 
             //reader.PrintHexBytes(20);
             long available = reader.Available();
@@ -236,11 +237,20 @@ namespace MapleLib.WzLib
                 return;
 
             int entryCount = reader.ReadCompressedInt();
+            if (isEmptyDeclaredBlock && entryCount != 0)
+            {
+                // A zero-byte directory owns only the empty-count marker. A
+                // nonzero count would make the entry loop consume the table
+                // or image that follows this directory.
+                throw new InvalidDataException("WZ empty directory contains entries outside its declared block.");
+            }
             if (hasDeclaredBlock && reader.BaseStream.Position > declaredBlockEnd)
             {
                 // A count leg spanning the boundary would silently feed the
                 // region that follows into the entry loop below.
-                throw new InvalidDataException("WZ directory entry count exceeds its declared block.");
+                throw new InvalidDataException(isEmptyDeclaredBlock
+                    ? "WZ empty directory entry count exceeds its declared block."
+                    : "WZ directory entry count exceeds its declared block.");
             }
             if (entryCount < 0 || entryCount > 100000 || (long)entryCount * MinDirectoryEntryBytes > reader.Available()) // probably nothing > 100k folders for now.
                 throw new InvalidDataException("Invalid WZ directory entry count.");
