@@ -65,7 +65,10 @@ namespace MapleLib.WzLib.Serializer
 
             bExportBase64Data = true;
 
-            using (TextWriter tw = new StreamWriter(exportFilePath))
+            string temporaryPath = string.Empty;
+            using MapleLib.Helpers.StagingFileStream stagingStream =
+                MapleLib.Helpers.AtomicFile.CreateStagingStream(exportFilePath, out temporaryPath);
+            using (TextWriter tw = new StreamWriter(stagingStream, leaveOpen: true))
             {
                 tw.Write("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>" + lineBreak);
                 tw.Write("<xmldump>" + lineBreak);
@@ -85,7 +88,9 @@ namespace MapleLib.WzLib.Serializer
                     }
                 }
                 tw.Write("</xmldump>" + lineBreak);
+                tw.Flush();
             }
+            stagingStream.Commit();
         }
     }
 }

@@ -1,5 +1,6 @@
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using MapleLib.WzLib;
 using MapleLib.WzLib.Serializer;
@@ -629,6 +630,37 @@ public sealed class WzSerializerAdversarialTests
             Directory.Delete(root, recursive: true);
         }
     }
+
+    [Fact]
+    public void NewXmlSerializer_PublishesByReplacementWithoutClobberingHardLinkPartner()
+    {
+        string root = Directory.CreateTempSubdirectory().FullName;
+        string victimPath = Path.Combine(root, "victim.txt");
+        string xmlPath = Path.Combine(root, "combined.xml");
+        byte[] original = "original"u8.ToArray();
+
+        try
+        {
+            File.WriteAllBytes(victimPath, original);
+            Assert.True(CreateHardLink(xmlPath, victimPath, IntPtr.Zero));
+
+            using var image = new WzImage("image.img") { Changed = true };
+            image.AddProperty(new WzStringProperty("payload", "value"));
+
+            new WzNewXmlSerializer(0, LineBreak.None)
+                .ExportCombinedXml(new List<WzObject> { image }, xmlPath);
+
+            Assert.Equal(original, File.ReadAllBytes(victimPath));
+            Assert.StartsWith("<?xml", File.ReadAllText(xmlPath), StringComparison.Ordinal);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern bool CreateHardLink(string fileName, string existingFileName, IntPtr securityAttributes);
 
     private sealed class CountingFileSerializer : IWzFileSerializer
     {
