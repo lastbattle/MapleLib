@@ -513,6 +513,14 @@ namespace MapleLib.WzLib
                                 // The leading byte identifies the block, not the
                                 // name; byte-imported images routinely arrive
                                 // with a provisional name that lacks ".lua".
+                                if (size == 0)
+                                {
+                                    // The marker and payload must fit inside the
+                                    // declared block. An empty block cannot own
+                                    // the marker, so reading it would consume the
+                                    // following sibling's bytes.
+                                    throw new InvalidDataException("WZ lua image prologue exceeds its empty declared block.");
+                                }
                                 WzLuaProperty lua = WzImageProperty.ParseLuaProperty(offset, reader, this, this);
                                 properties.Add(lua);
                                 parsed = true;
